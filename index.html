@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dušų Matavimas ir Sąmata — D2D Sistema</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script crossorigin="anonymous" src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin="anonymous" src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script crossorigin="anonymous" src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    @media print {
+      header, .no-print { display: none !important; }
+      body { background: #ffffff !important; }
+      .print-break { page-break-before: always; }
+    }
+  </style>
+  <!-- EMBEDDED_DATA_START -->
+  <script>
+    window.__D2D_EMBEDDED_DATA__ = {};
+  </script>
+  <!-- EMBEDDED_DATA_END -->
+  <script>
+    window.addEventListener('error', function (e) {
+      var root = document.getElementById('root');
+      if (root && !root.innerHTML.trim()) {
+        root.innerHTML = '<div style="padding:20px;margin:20px;background:#fef2f2;border:2px solid #ef4444;border-radius:12px;color:#991b1b;font-family:sans-serif;">' +
+          '<strong>Klaida paleidžiant programą:</strong> ' + (e.message || 'Nežinoma klaida') +
+          '</div>';
+      }
+    });
+  </script>
+</head>
+<body class="bg-slate-100 text-slate-900">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useMemo, useEffect } = React;
+
+    // ============================================================================
+    // 1. PRADINIS KAINYNAS (STIKLAS IR DARBAI — EUR, FURNITŪRA — PLN)
+    // ============================================================================
+    const DEFAULT_PRICING = {
+      plnToEurRate: 4.45,
+      glassPerSqm: {
+        '6': { clear: 46, anticalc: 65, grey: 67, satin: 74 },
+        '8': { clear: 72, anticalc: 99, grey: 90, satin: 95 },
+        '10': { clear: 87, anticalc: 115, grey: 111, satin: 129 },
+      },
+      holePrice: 4.5,
+      baseWorkCost: 180,
+      markupPercent: 0,
+      includeVat: false,
+      profileBarLength: 2200,
+      hardwarePricesPln: {
+        hinge_shlu_l_chrome: 210,
+        hinge_shlu_r_chrome: 210,
+        hinge_shlu_l_black: 250,
+        hinge_shlu_r_black: 250,
+        hinge_shlu_l_gold: 250,
+        hinge_shlu_r_gold: 250,
+        hinge_sh180u_l_chrome: 296,
+        hinge_sh180u_r_chrome: 296,
+        hinge_sh180u_l_black: 320,
+        hinge_sh180u_r_black: 320,
+        hinge_sh180u_l_gold: 320,
+        hinge_sh180u_r_gold: 320,
+
+        hinge_shls_l_chrome: 190,
+        hinge_shls_r_chrome: 190,
+        hinge_sh180s_l_chrome: 266,
+        hinge_sh180s_r_chrome: 266,
+
+        clamp_gc90b1_chrome: 60,
+        clamp_gc90b1_steel: 60,
+        clamp_gc90b1_black: 76,
+        clamp_gc90b1ad_chrome: 79,
+        clamp_gc90b1ad_black: 90,
+        clamp_gc90b1ad_gold: 99,
+        clamp_gc180b1_chrome: 68,
+
+        knob_sk39_chrome: 106,
+        knob_sk39_steel: 106,
+        knob_sk39_black: 110,
+        knob_sk39_gold: 120,
+        knob_sf04s_chrome: 76,
+        knob_sf04s_black: 80,
+
+        threshold_ps60al_chrome: 80,
+        threshold_ps60al_steel: 80,
+        threshold_ps60al_black: 80,
+        threshold_ps60al_gold: 88,
+        thresh_conn_sf19_chrome: 24,
+        thresh_conn_sf19_black: 26,
+        thresh_conn_sf20_chrome: 24,
+        thresh_conn_sf20_steel: 26,
+        thresh_conn_sf20_black: 26,
+
+        stab_sfm010_l_chrome: 330,
+        stab_sfm010_l_steel: 330,
+        stab_sfm010_r_chrome: 330,
+        stab_sfm010_r_steel: 330,
+        stab_sfm010_l_black: 360,
+        stab_sfm010_r_black: 360,
+        stab_sfm010_l_gold: 370,
+        stab_sfm010_r_gold: 370,
+        stab_sfm010_l_sbp: 130,
+        stab_sfm010_r_sbp: 130,
+
+        stab_sr111_chrome: 226,
+        stab_sr111_steel: 240,
+        stab_sr111_black: 270,
+        stab_sr111_gold: 290,
+        stab_sr112_chrome: 300,
+        stab_sr112_black: 350,
+        stab_sr001s_chrome: 210,
+        stab_sr001s_steel: 220,
+        stab_sr001s_black: 230,
+        stab_t_bar: 258,
+
+        seal_ps10m_2000: 115,
+        seal_ps10m_2500: 140,
+        seal_ps10m_3000: 165,
+        seal_ps10m_chrom_2000: 130,
+        seal_ps10m_chrom_2500: 150,
+        seal_ps10m_chrom_3000: 180,
+        seal_ps9m: 150,
+        seal_ps40m: 150,
+        profile_sl029: 220,
+
+        seal_ps2: 39,
+        seal_ps13: 39,
+        seal_ps13c: 39,
+
+        seal_ps6: 39,
+        seal_ps11: 39,
+        seal_ps11al: 39,
+        seal_ps18: 39,
+        seal_ps18c: 39,
+        seal_ps16: 39,
+
+        profile_sfl101a_rb_6mm
