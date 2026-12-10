@@ -1,1 +1,38 @@
+name: Kasdienis kainu atnaujinimas (Agamet PLN)
 
+on:
+  schedule:
+    # Paleidžiama kasdien 01:00 UTC (03:00 Lietuvos laiku)
+    - cron: '0 1 * * *'
+  workflow_dispatch:
+    # Leidžia paleisti rankiniu būdu bet kada per GitHub -> Actions
+
+permissions:
+  contents: write
+
+jobs:
+  update-prices:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Atsisiųsti repozitoriją
+        uses: actions/checkout@v4
+
+      - name: Paruošti Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Atnaujinti furnitūros kainas iš sklep.agamet.pl
+        run: python update_prices.py
+
+      - name: Išsaugoti pakeitimus (Commit & Push)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: automatiskai atnaujintos furnituros kainos (PLN)"
+            git push
+          else
+            echo "Kainos nepasikeitė."
+          fi
