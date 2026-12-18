@@ -1143,19 +1143,19 @@
           <g>
             <polygon points="110,16 176,46 176,128 110,98" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1" />
             <polygon points="110,16 44,46 44,128 110,98" fill="#f1f5f9" stroke="#cbd5e1" strokeWidth="1" />
-            {/* Fixed outer panels */}
-            <polygon points="44,46 78,61 78,142 44,128" fill="url(#glassGradB)" stroke="#0284c7" strokeWidth="1.3" />
-            <polygon points="176,46 142,61 142,142 176,128" fill="url(#glassGradB)" stroke="#0284c7" strokeWidth="1.3" />
-            {/* Sliding doors inside */}
-            <polygon points="73,63 110,79 110,158 73,143" fill="url(#glassGradA)" stroke="#0369a1" strokeWidth="1.5" />
-            <polygon points="147,63 110,79 110,158 147,143" fill="url(#glassGradA)" stroke="#0369a1" strokeWidth="1.5" />
+            {/* Sliding doors inside (drawn first so outer fixed panels sit in front) */}
+            <polygon points="73,59 110,76 110,158 73,141" fill="url(#glassGradA)" stroke="#0369a1" strokeWidth="1.4" />
+            <polygon points="147,59 110,76 110,158 147,141" fill="url(#glassGradA)" stroke="#0369a1" strokeWidth="1.4" />
             {/* Top sliding rail inside */}
-            <polyline points="44,50 110,80 176,50" fill="none" stroke="#1e293b" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
+            <polyline points="44,50 110,80 176,50" fill="none" stroke="#1e293b" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
             {/* Roller mounts on doors */}
-            <circle cx="81" cy="67" r="2.4" fill="#1e293b" />
-            <circle cx="102" cy="76" r="2.4" fill="#1e293b" />
-            <circle cx="118" cy="76" r="2.4" fill="#1e293b" />
-            <circle cx="139" cy="67" r="2.4" fill="#1e293b" />
+            <circle cx="81" cy="67" r="2.3" fill="#1e293b" />
+            <circle cx="102" cy="76" r="2.3" fill="#1e293b" />
+            <circle cx="118" cy="76" r="2.3" fill="#1e293b" />
+            <circle cx="139" cy="67" r="2.3" fill="#1e293b" />
+            {/* Fixed outer panels (drawn on top, matching door height) */}
+            <polygon points="44,46 78,61.5 78,143.5 44,128" fill="url(#glassGradB)" fillOpacity="0.85" stroke="#0284c7" strokeWidth="1.5" />
+            <polygon points="176,46 142,61.5 142,143.5 176,128" fill="url(#glassGradB)" fillOpacity="0.85" stroke="#0284c7" strokeWidth="1.5" />
             {/* Door knobs */}
             <circle cx="103" cy="116" r="2.6" fill="#1e293b" />
             <circle cx="117" cy="116" r="2.6" fill="#1e293b" />
@@ -1190,7 +1190,7 @@
             <rect x="172" y="56" width="5" height="7" rx="1" fill="#1e293b" />
             <rect x="172" y="112" width="5" height="7" rx="1" fill="#1e293b" />
             <line x1="60" y1="39" x2="128" y2="68" stroke="#1e293b" strokeWidth="2.2" strokeLinecap="round" />
-            <line x1="88" y1="51" x2="55" y2="51" stroke="#1e293b" strokeWidth="2.2" strokeLinecap="round" />
+            <line x1="74" y1="45" x2="55" y2="51" stroke="#1e293b" strokeWidth="2.2" strokeLinecap="round" />
             <circle cx="128" cy="68" r="2.2" fill="#1e293b" />
             <circle cx="55" cy="51" r="2.2" fill="#1e293b" />
             <circle cx="102" cy="115" r="2.6" fill="#1e293b" />
@@ -1209,10 +1209,10 @@
             <rect x="63" y="121" width="7" height="6" rx="1" fill="#1e293b" />
             <rect x="150" y="65" width="7" height="6" rx="1" fill="#1e293b" />
             <rect x="150" y="121" width="7" height="6" rx="1" fill="#1e293b" />
-            <line x1="56" y1="51" x2="84" y2="28" stroke="#1e293b" strokeWidth="2.2" strokeLinecap="round" />
-            <line x1="164" y1="51" x2="136" y2="28" stroke="#1e293b" strokeWidth="2.2" strokeLinecap="round" />
-            <circle cx="84" cy="28" r="2" fill="#1e293b" />
-            <circle cx="136" cy="28" r="2" fill="#1e293b" />
+            <line x1="56" y1="51" x2="70" y2="34" stroke="#1e293b" strokeWidth="2.2" strokeLinecap="round" />
+            <line x1="164" y1="51" x2="150" y2="34" stroke="#1e293b" strokeWidth="2.2" strokeLinecap="round" />
+            <circle cx="70" cy="34" r="2" fill="#1e293b" />
+            <circle cx="150" cy="34" r="2" fill="#1e293b" />
             <line x1="103" y1="108" x2="103" y2="122" stroke="#1e293b" strokeWidth="2.2" strokeLinecap="round" />
             <line x1="117" y1="108" x2="117" y2="122" stroke="#1e293b" strokeWidth="2.2" strokeLinecap="round" />
           </g>
