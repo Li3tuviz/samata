@@ -1412,8 +1412,7 @@
       widthTop: '',
       widthMid: '',
       widthBot: '',
-      heightLeft: '',
-      heightRight: '',
+      floorSlopeMm: 0,
       obstacles: [],
       notes: '',
     });
@@ -1423,12 +1422,11 @@
       return (
         Number(m.leftTiltMm || 0) !== 0 ||
         Number(m.rightTiltMm || 0) !== 0 ||
+        Number(m.floorSlopeMm || 0) !== 0 ||
         (m.cornerAngleDeg != null && Number(m.cornerAngleDeg) !== 90) ||
         (m.widthTop !== '' && m.widthTop != null) ||
         (m.widthMid !== '' && m.widthMid != null) ||
         (m.widthBot !== '' && m.widthBot != null) ||
-        (m.heightLeft !== '' && m.heightLeft != null) ||
-        (m.heightRight !== '' && m.heightRight != null) ||
         (Array.isArray(m.obstacles) && m.obstacles.length > 0) ||
         Boolean((m.notes || '').trim())
       );
@@ -1452,9 +1450,7 @@
       const rightTilt = Number(m.rightTiltMm) || 0;
       const cornerAngle = m.cornerAngleDeg != null && m.cornerAngleDeg !== '' ? Number(m.cornerAngleDeg) : 90;
 
-      const hL = m.heightLeft !== '' && m.heightLeft != null ? Number(m.heightLeft) : baseH;
-      const hR = m.heightRight !== '' && m.heightRight != null ? Number(m.heightRight) : baseH;
-      const floorDelta = hR - hL; // >0 means right side is lower (more height)
+      const floorDelta = Number(m.floorSlopeMm) || 0; // + krenta į dešinę ↘, - krenta į kairę ↙
 
       const wTop = m.widthTop !== '' && m.widthTop != null ? Number(m.widthTop) : null;
       const wMid = m.widthMid !== '' && m.widthMid != null ? Number(m.widthMid) : null;
@@ -1466,10 +1462,10 @@
 
       const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
 
-      // Exaggerated visual offsets for SVG clarity
-      const leftShiftPx = clamp(leftTilt * 2.4, -26, 26);   // + leans inward (right)
-      const rightShiftPx = clamp(rightTilt * 2.4, -26, 26); // + leans inward (left)
-      const floorShiftPx = clamp(floorDelta * 1.6, -16, 16); // + right floor drops down
+      // Exaggerated visual offsets for SVG clarity (0-20 mm range)
+      const leftShiftPx = clamp(leftTilt * 1.4, -28, 28);   // + leans inward (right)
+      const rightShiftPx = clamp(rightTilt * 1.4, -28, 28); // + leans inward (left)
+      const floorShiftPx = clamp(floorDelta * 1.1, -22, 22); // + right floor drops down
 
       // Coordinates in SVG (viewBox 0 0 560 275)
       const topY = 44;
@@ -1567,13 +1563,13 @@
             </div>
             {!readOnly && (
               <div className="flex flex-wrap items-center gap-2">
-                {(minWidth !== null || m.heightLeft !== '' || m.heightRight !== '') && onApplyToDims && (
+                {minWidth !== null && onApplyToDims && (
                   <button
                     type="button"
-                    onClick={() => onApplyToDims({ minWidth, minHeight: Math.min(hL, hR) })}
+                    onClick={() => onApplyToDims({ minWidth })}
                     className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-xs transition"
                   >
-                    ↻ Pritaikyti į sąmatą
+                    ↻ Pritaikyti min. plotį į sąmatą
                   </button>
                 )}
                 {hasMeasurementData(m) && onReset && (
@@ -1658,7 +1654,7 @@
               )}
 
               {/* Floor line */}
-              <line x1={leftBaseX - 18} y1={floorLeftY} x2={rightBaseX + 18} y2={floorRightY} stroke="#1e293b" strokeWidth="3" strokeLinecap="round" />
+              <line x1={leftBaseX - 18} y1={floorLeftY} x2={rightBaseX + 18} y2={floorRightY} stroke={getTiltColor(floorDelta)} strokeWidth="3" strokeLinecap="round" />
 
               {/* Left tilt callout */}
               <rect x="8" y={topY - 12} width="72" height="22" rx="5" fill="#ffffff" stroke={getTiltColor(leftTilt)} strokeWidth="1.2" />
@@ -1694,21 +1690,15 @@
                 Apačia: {wBot !== null ? `${wBot} mm` : `${baseW} mm`}
               </text>
 
-              {/* Floor height & slope labels */}
-              <text x={leftBaseX - 6} y={botY + 24} textAnchor="middle" className="text-[9.5px] font-bold fill-slate-700">
-                H_L: {hL} mm
-              </text>
-              <text x={rightBaseX + 6} y={botY + 24} textAnchor="middle" className="text-[9.5px] font-bold fill-slate-700">
-                H_R: {hR} mm
-              </text>
+              {/* Floor slope callout */}
               <rect
-                x="136"
+                x="118"
                 y={botY + 12}
-                width="108"
+                width="144"
                 height="18"
                 rx="5"
                 fill={Math.abs(floorDelta) >= 4 ? '#fef2f2' : '#f1f5f9'}
-                stroke={Math.abs(floorDelta) >= 4 ? '#ef4444' : '#cbd5e1'}
+                stroke={getTiltColor(floorDelta)}
                 strokeWidth="1"
               />
               <text
@@ -1716,11 +1706,11 @@
                 y={botY + 24}
                 textAnchor="middle"
                 className="text-[9px] font-extrabold"
-                fill={Math.abs(floorDelta) >= 4 ? '#b91c1c' : '#334155'}
+                fill={getTiltColor(floorDelta)}
               >
                 {floorDelta === 0
-                  ? 'Grindys lygios (0 mm)'
-                  : `Nuolydis: ${Math.abs(floorDelta)} mm ${floorDelta > 0 ? '↘' : '↙'}`}
+                  ? 'Grindys: 0 mm (lygu)'
+                  : `Grindys: ${floorDelta > 0 ? `+${floorDelta}` : floorDelta} mm ${floorDelta > 0 ? '↘' : '↙'}`}
               </text>
 
               {/* Divider */}
@@ -1869,27 +1859,43 @@
                 </div>
               </div>
 
-              {/* Grindų aukščiai (Kairė / Dešinė) + Kampas arba Nišos 3 pločiai */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="bg-white border border-slate-200 rounded-xl p-2.5">
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Aukštis kairėje H_L (mm)</label>
-                  <input
-                    type="number"
-                    placeholder={String(baseH)}
-                    value={m.heightLeft ?? ''}
-                    onChange={(e) => updateField('heightLeft', e.target.value)}
-                    className="w-full font-bold text-slate-900 border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm"
-                  />
-                </div>
-                <div className="bg-white border border-slate-200 rounded-xl p-2.5">
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Aukštis dešinėje H_R (mm)</label>
-                  <input
-                    type="number"
-                    placeholder={String(baseH)}
-                    value={m.heightRight ?? ''}
-                    onChange={(e) => updateField('heightRight', e.target.value)}
-                    className="w-full font-bold text-slate-900 border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm"
-                  />
+              {/* Grindų nuolydis (mm) + Kampas arba Nišos 3 pločiai */}
+              <div className={`grid grid-cols-1 ${!isNiche ? 'sm:grid-cols-2' : 'sm:grid-cols-2'} gap-3`}>
+                <div className="bg-white border border-slate-200 rounded-xl p-3">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-xs font-bold text-slate-700">Grindų nuolydis (mm)</label>
+                    <span className="text-[11px] font-bold" style={{ color: getTiltColor(floorDelta) }}>
+                      {floorDelta === 0
+                        ? '0 mm (lygu)'
+                        : floorDelta > 0
+                          ? `+${floorDelta} mm (krenta į dešinę ↘)`
+                          : `${floorDelta} mm (krenta į kairę ↙)`}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => stepField('floorSlopeMm', -1)}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-black text-slate-700 text-sm"
+                    >
+                      −
+                    </button>
+                    <input
+                      type="number"
+                      value={m.floorSlopeMm ?? 0}
+                      onChange={(e) => updateField('floorSlopeMm', parseInt(e.target.value, 10) || 0)}
+                      className="w-full text-center font-extrabold text-slate-900 border border-slate-300 rounded-lg py-1.5 text-sm"
+                    />
+                    <span className="text-xs font-bold text-slate-400">mm</span>
+                    <button
+                      type="button"
+                      onClick={() => stepField('floorSlopeMm', 1)}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-black text-slate-700 text-sm"
+                    >
+                      +
+                    </button>
+                  </div>
+                  <div className="text-[10px] text-slate-400 mt-1">„+“ krenta į dešinę ↘, „−“ krenta į kairę ↙</div>
                 </div>
 
                 {!isNiche ? (
@@ -2623,11 +2629,8 @@
           `GALUTINĖ SUMA: ${calculation.grandTotal.toFixed(2)} €`,
           hasMeasurementData(currentMeasurement) ? `----------------------------------------` : null,
           hasMeasurementData(currentMeasurement)
-            ? `MATAVIMO DUOMENYS: Posvyris L=${currentMeasurement.leftTiltMm || 0} mm, R=${currentMeasurement.rightTiltMm || 0} mm` +
+            ? `MATAVIMO DUOMENYS: Posvyris L=${currentMeasurement.leftTiltMm || 0} mm, R=${currentMeasurement.rightTiltMm || 0} mm, Grindų nuolydis=${currentMeasurement.floorSlopeMm || 0} mm` +
               (!selectedModel.id.includes('niche') ? `, Kampas=${currentMeasurement.cornerAngleDeg ?? 90}°` : '') +
-              ((currentMeasurement.heightLeft || currentMeasurement.heightRight)
-                ? `, H_L=${currentMeasurement.heightLeft || dims.height} mm, H_R=${currentMeasurement.heightRight || dims.height} mm`
-                : '') +
               (currentMeasurement.obstacles?.length
                 ? `, Kliūtys: ${MEASUREMENT_OBSTACLES.filter((o) => currentMeasurement.obstacles.includes(o.id)).map((o) => o.label).join(', ')}`
                 : '') +
