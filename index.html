@@ -359,22 +359,22 @@
 
     const GLASS_GLASS_SEALS_LIST = [
       { id: 'ps2', code: 'PS-2', desc: 'Tarp stiklų (varstomoms kabinoms — 135° ir 180°)', priceKey: 'seal_ps2', hingedOnly: true },
-      { id: 'ps13', code: 'PS-13 (trumpesnis ūsas)', desc: 'Tarp stiklų / stumdomų durų — trumpesnis sandarinimo ūsas', priceKey: 'seal_ps13' },
-      { id: 'ps13c', code: 'PS-13C (ilgesnis ūsas)', desc: 'Tarp stiklų / stumdomų durų — ilgesnis sandarinimo ūsas', priceKey: 'seal_ps13c' },
+      { id: 'ps13', code: 'PS-13 (16 mm ūsas)', blackCode: 'IPS-13 (16 mm ūsas)', desc: 'Tarp stiklų / stumdomų durų — 16 mm sandarinimo ūsas', priceKey: 'seal_ps13' },
+      { id: 'ps13c', code: 'PS-13C (22 mm ūsas)', blackCode: 'IPS-13C (22 mm ūsas)', desc: 'Tarp stiklų / stumdomų durų — 22 mm sandarinimo ūsas', priceKey: 'seal_ps13c' },
       { id: 'none', code: 'Be tarpinės tarp stiklų', desc: 'Nenaudoti tarpinės tarp stiklų', priceKey: null },
     ];
 
     const WALL_SEALS_LIST = [
       { id: 'ps11', code: 'PS-11 („Burbulas“)', desc: 'Sieninė tarpinė „Burbulas“ (standartinė skaidri)', priceKey: 'seal_ps11' },
       { id: 'ps11al', code: 'PS-11AL („Burbulas“ – ypač skaidrus)', desc: 'Labai skaidrus „Burbulas“ (Super Clear) prie sienos', priceKey: 'seal_ps11al' },
-      { id: 'ps6', code: 'PS-6 (trumpesnis sparnelis)', desc: 'Sieninė / vyrių tarpinė su trumpesniu sparneliu', priceKey: 'seal_ps6' },
-      { id: 'ps18', code: 'PS-18 (ilgesnis sparnelis)', desc: 'Sieninė tarpinė su ilgesniu sparneliu (didesniems tarpams)', priceKey: 'seal_ps18' },
+      { id: 'ps6', code: 'PS-6 (8 mm ūsas)', blackCode: 'IPS-6 (8 mm ūsas)', desc: 'Sieninė / vyrių tarpinė su 8 mm ūsu', priceKey: 'seal_ps6' },
+      { id: 'ps18', code: 'PS-18 (16 mm ūsas)', blackCode: 'IPS-18 (16 mm ūsas)', desc: 'Sieninė tarpinė su 16 mm ūsu (didesniems tarpams)', priceKey: 'seal_ps18' },
       { id: 'none', code: 'Be sieninės tarpinės', desc: 'Nenaudoti tarpinės prie sienos', priceKey: null },
     ];
 
     const BOTTOM_SEALS_LIST = [
       { id: 'ps16', code: 'PS-16', desc: 'Standartinė apatinė durų tarpinė su nulašėjimu', priceKey: 'seal_ps16' },
-      { id: 'ps18_bot', code: 'PS-18 (apačiai)', desc: 'Apatinė durų tarpinė su prailgintu sparneliu', priceKey: 'seal_ps18' },
+      { id: 'ps18_bot', code: 'PS-18 (16 mm ūsas, apačiai)', blackCode: 'IPS-18 (16 mm ūsas, apačiai)', desc: 'Apatinė durų tarpinė su 16 mm ūsu', priceKey: 'seal_ps18' },
       { id: 'none', code: 'Be apatinės tarpinės', desc: 'Nenaudoti apatinės durų tarpinės', priceKey: null },
     ];
 
@@ -2968,22 +2968,23 @@
             photoKey = isBlack ? 'seal_ips9m' : 'seal_ps9m';
             resolvedName = `Magnetinė tarpinė 135° ${isBlack ? 'IPS-9M' : 'PS-9M'} (${item.lengthMm || ''} mm)`;
           } else if (item.key === 'glassGlassSealSelected') {
+            const effectiveGgId = (selectedModel.isSliding && glassGlassSealId === 'ps2') ? 'ps13c' : glassGlassSealId;
+            const sealObj = GLASS_GLASS_SEALS_LIST.find((s) => s.id === effectiveGgId) || GLASS_GLASS_SEALS_LIST[0];
             if (isBlack) {
               unitPricePln = hwPlnMap.seal_ips13c ?? 95;
               photoKey = 'seal_ips13c';
-              resolvedName = `Tarpinė IPS-13C (Juoda, ${item.lengthMm || ''} mm)`;
+              resolvedName = `Tarpinė ${sealObj.blackCode || 'IPS-13C (22 mm ūsas)'} (Juoda, ${item.lengthMm || ''} mm)`;
             } else {
-              const effectiveGgId = (selectedModel.isSliding && glassGlassSealId === 'ps2') ? 'ps13c' : glassGlassSealId;
-              const sealObj = GLASS_GLASS_SEALS_LIST.find((s) => s.id === effectiveGgId) || GLASS_GLASS_SEALS_LIST[0];
               unitPricePln = hwPlnMap[sealObj.priceKey] ?? 85;
               photoKey = `seal_${sealObj.id}`;
               resolvedName = `Tarpinė ${sealObj.code} (${item.lengthMm || ''} mm)`;
             }
           } else if (item.key === 'infillDoorSeal' || item.key === 'pentagonHingeSeal' || item.key === 'wallSealSelected' || item.key === 'wallSealHingeSide' || item.key === 'wallSealDoorClose') {
             if (isBlack) {
+              const wallObj = WALL_SEALS_LIST.find((w) => w.id === wallSealId);
               unitPricePln = hwPlnMap.seal_ips11 ?? 80;
               photoKey = 'seal_ips11';
-              resolvedName = `Tarpinė IPS-11 / IPS-18 (Juoda, ${item.lengthMm || ''} mm)`;
+              resolvedName = `Tarpinė ${wallObj?.blackCode || 'IPS-11 / IPS-18 (16 mm ūsas)'} (Juoda, ${item.lengthMm || ''} mm)`;
             } else {
               const sealObj = WALL_SEALS_LIST.find((s) => s.id === wallSealId) || WALL_SEALS_LIST[0];
               unitPricePln = hwPlnMap[sealObj.priceKey] ?? 70;
@@ -2995,7 +2996,7 @@
             if (bSel === 'ps18_bot') {
               unitPricePln = isBlack ? (hwPlnMap.seal_ips18 ?? 75) : (hwPlnMap.seal_ps18 ?? 65);
               photoKey = isBlack ? 'seal_ips18' : 'seal_ps18';
-              resolvedName = `Apatinė durų tarpinė ${isBlack ? 'IPS-18' : 'PS-18'} (${item.lengthMm || ''} mm)`;
+              resolvedName = `Apatinė durų tarpinė ${isBlack ? 'IPS-18 (16 mm ūsas)' : 'PS-18 (16 mm ūsas)'} (${item.lengthMm || ''} mm)`;
             } else {
               unitPricePln = isBlack ? (hwPlnMap.seal_ips16 ?? 70) : (hwPlnMap.seal_ps16 ?? 60);
               photoKey = isBlack ? 'seal_ips16' : 'seal_ps16';
@@ -3185,12 +3186,12 @@
         { key: 'seal_ps9m', label: 'Magnetas PS-9M 135° Skaidrus' },
         { key: 'profile_sl029', label: 'Sieninis magneto profilis SL-029' },
         { key: 'seal_ps2', label: 'Tarpinė PS-2 stiklas–stiklas (varstomoms)' },
-        { key: 'seal_ps13', label: 'Tarpinė PS-13 (trumpesnis ūsas)' },
-        { key: 'seal_ps13c', label: 'Tarpinė PS-13C (ilgesnis ūsas)' },
-        { key: 'seal_ps6', label: 'Tarpinė PS-6 (trumpesnis sparnelis)' },
+        { key: 'seal_ps13', label: 'Tarpinė PS-13 (16 mm ūsas)' },
+        { key: 'seal_ps13c', label: 'Tarpinė PS-13C (22 mm ūsas)' },
+        { key: 'seal_ps6', label: 'Tarpinė PS-6 (8 mm ūsas)' },
         { key: 'seal_ps11', label: 'Tarpinė PS-11 „Burbulas“ (standartinė)' },
         { key: 'seal_ps11al', label: 'Tarpinė PS-11AL („Burbulas“ – ypač skaidrus)' },
-        { key: 'seal_ps18', label: 'Tarpinė PS-18 (ilgesnis sparnelis)' },
+        { key: 'seal_ps18', label: 'Tarpinė PS-18 (16 mm ūsas)' },
         { key: 'seal_ps16', label: 'Apatinė durų tarpinė PS-16' },
         { key: 'profile_sfl101a_2200', label: 'U profilis SFL-101A 2,2 m Chromas' },
         { key: 'profile_sfl101a_3000', label: 'U profilis SFL-101A 3,0 m Chromas' },
@@ -3202,7 +3203,7 @@
         { key: 'seal_ips9m', label: 'Juodas magnetas 135° IPS-9M' },
         { key: 'seal_ips10m', label: 'Juodas magnetas 90°/180° IPS-10M' },
         { key: 'seal_ips11', label: 'Juoda tarpinė „Burbulas“ IPS-11' },
-        { key: 'seal_ips13c', label: 'Juoda tarpinė IPS-13C' },
+        { key: 'seal_ips13c', label: 'Juoda tarpinė IPS-13C (22 mm ūsas)' },
         { key: 'slidingSystem_graphite', label: 'Stumdoma sistema FWS-GM (Grafitinė)' },
         { key: 'slidingSystem_black', label: 'Stumdoma sistema FWS-RB (Juoda)' },
         { key: 'slidingSystem_chrome', label: 'Stumdoma sistema FWS90F (Chromas)' },
@@ -3212,11 +3213,11 @@
         { key: 'seal_ips40m', label: 'Juodas magnetas IPS-40M 180° 2500mm/8mm' },
         { key: 'seal_ps18c', label: 'Tarpinė PS-18C 2500mm/8mm' },
         { key: 'seal_ips16', label: 'Apatinė durų tarpinė IPS-16 2500mm/8mm' },
-        { key: 'seal_ips18', label: 'Juoda tarpinė IPS-18 2500mm/8mm' },
+        { key: 'seal_ips18', label: 'Juoda tarpinė IPS-18 (16 mm ūsas) 2500mm/8mm' },
         { key: 'seal_ips10m_6mm', label: 'Juodas magnetas IPS-10M 2200mm/6mm' },
         { key: 'seal_ips11_6mm', label: 'Juoda tarpinė IPS-11 2200mm/6mm' },
         { key: 'seal_ips16_6mm', label: 'Juoda tarpinė IPS-16 2200mm/6mm' },
-        { key: 'seal_ips18_6mm', label: 'Juoda tarpinė IPS-18 2200mm/6mm' },
+        { key: 'seal_ips18_6mm', label: 'Juoda tarpinė IPS-18 (16 mm ūsas) 2200mm/6mm' },
         { key: 'profile_sfl101a_6mm_2200', label: 'U profilis SFL-101A/6mm 2,2 m Chromas' },
         { key: 'profile_sfl101a_10mm_3000', label: 'U profilis SFL-101A/10mm 3,0 m Chromas' },
         { key: 'profile_sfl101a_rb_6mm_2200', label: 'U profilis SFL-101A-RB/6mm 2,2 m Juoda' },
@@ -3977,7 +3978,7 @@
                                   className="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold"
                                 >
                                   {WALL_SEALS_LIST.map((ws) => (
-                                    <option key={ws.id} value={ws.id}>{ws.code}</option>
+                                    <option key={ws.id} value={ws.id}>{(isBlack && ws.blackCode) ? ws.blackCode : ws.code}</option>
                                   ))}
                                 </select>
                               </div>
@@ -4005,12 +4006,12 @@
                                   />
                                 </div>
                                 <select
-                                  value={glassGlassSealId}
+                                  value={effectiveGgUiId}
                                   onChange={(e) => setGlassGlassSealId(e.target.value)}
                                   className="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold"
                                 >
-                                  {GLASS_GLASS_SEALS_LIST.map((gs) => (
-                                    <option key={gs.id} value={gs.id}>{gs.code}</option>
+                                  {availableGgSeals.map((gs) => (
+                                    <option key={gs.id} value={gs.id}>{(isBlack && gs.blackCode) ? gs.blackCode : gs.code}</option>
                                   ))}
                                 </select>
                               </div>
@@ -4041,7 +4042,7 @@
                                   className="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold"
                                 >
                                   {BOTTOM_SEALS_LIST.map((bs) => (
-                                    <option key={bs.id} value={bs.id}>{bs.code}</option>
+                                    <option key={bs.id} value={bs.id}>{(isBlack && bs.blackCode) ? bs.blackCode : bs.code}</option>
                                   ))}
                                 </select>
                               </div>
