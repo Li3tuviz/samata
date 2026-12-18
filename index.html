@@ -1397,6 +1397,616 @@
       );
     };
 
+    const MEASUREMENT_OBSTACLES = [
+      { id: 'pipes_left', label: 'Vamzdžiai kairėje' },
+      { id: 'pipes_right', label: 'Vamzdžiai dešinėje' },
+      { id: 'border', label: 'Bordiūras / laiptelis' },
+      { id: 'heated_floor', label: 'Šildomos grindys' },
+      { id: 'template_needed', label: 'Reikia šablono' },
+    ];
+
+    const getDefaultMeasurement = () => ({
+      leftTiltMm: 0,
+      rightTiltMm: 0,
+      cornerAngleDeg: 90,
+      widthTop: '',
+      widthMid: '',
+      widthBot: '',
+      heightLeft: '',
+      heightRight: '',
+      obstacles: [],
+      notes: '',
+    });
+
+    const hasMeasurementData = (m) => {
+      if (!m) return false;
+      return (
+        Number(m.leftTiltMm || 0) !== 0 ||
+        Number(m.rightTiltMm || 0) !== 0 ||
+        (m.cornerAngleDeg != null && Number(m.cornerAngleDeg) !== 90) ||
+        (m.widthTop !== '' && m.widthTop != null) ||
+        (m.widthMid !== '' && m.widthMid != null) ||
+        (m.widthBot !== '' && m.widthBot != null) ||
+        (m.heightLeft !== '' && m.heightLeft != null) ||
+        (m.heightRight !== '' && m.heightRight != null) ||
+        (Array.isArray(m.obstacles) && m.obstacles.length > 0) ||
+        Boolean((m.notes || '').trim())
+      );
+    };
+
+    const WallTiltMeasurementBlueprint = ({
+      model,
+      dims,
+      flipped,
+      measurement,
+      onChange,
+      onApplyToDims,
+      onReset,
+      readOnly = false,
+    }) => {
+      const m = measurement || getDefaultMeasurement();
+      const isNiche = model.id.includes('niche');
+      const baseH = Number(dims.height) || 2000;
+      const baseW = Number(dims.widthA) || 900;
+      const leftTilt = Number(m.leftTiltMm) || 0;
+      const rightTilt = Number(m.rightTiltMm) || 0;
+      const cornerAngle = m.cornerAngleDeg != null && m.cornerAngleDeg !== '' ? Number(m.cornerAngleDeg) : 90;
+
+      const hL = m.heightLeft !== '' && m.heightLeft != null ? Number(m.heightLeft) : baseH;
+      const hR = m.heightRight !== '' && m.heightRight != null ? Number(m.heightRight) : baseH;
+      const floorDelta = hR - hL; // >0 means right side is lower (more height)
+
+      const wTop = m.widthTop !== '' && m.widthTop != null ? Number(m.widthTop) : null;
+      const wMid = m.widthMid !== '' && m.widthMid != null ? Number(m.widthMid) : null;
+      const wBot = m.widthBot !== '' && m.widthBot != null ? Number(m.widthBot) : null;
+      const enteredWidths = [wTop, wMid, wBot].filter((v) => v !== null && v > 0);
+      const minWidth = enteredWidths.length > 0 ? Math.min(...enteredWidths) : null;
+      const maxWidth = enteredWidths.length > 0 ? Math.max(...enteredWidths) : null;
+      const widthSpread = minWidth !== null && maxWidth !== null ? maxWidth - minWidth : 0;
+
+      const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
+
+      // Exaggerated visual offsets for SVG clarity
+      const leftShiftPx = clamp(leftTilt * 2.4, -26, 26);   // + leans inward (right)
+      const rightShiftPx = clamp(rightTilt * 2.4, -26, 26); // + leans inward (left)
+      const floorShiftPx = clamp(floorDelta * 1.6, -16, 16); // + right floor drops down
+
+      // Coordinates in SVG (viewBox 0 0 560 275)
+      const topY = 44;
+      const botY = 212;
+      const leftBaseX = 86;
+      const rightBaseX = 294;
+
+      const leftTopX = leftBaseX + leftShiftPx;
+      const rightTopX = rightBaseX - rightShiftPx;
+      const floorLeftY = botY - floorShiftPx * 0.5;
+      const floorRightY = botY + floorShiftPx * 0.5;
+
+      const getTiltColor = (val) => {
+        const abs = Math.abs(val);
+        if (abs === 0) return '#059669'; // emerald
+        if (abs <= 3) return '#0284c7';  // sky
+        return '#dc2626';                // rose/red
+      };
+
+      const formatTiltLabel = (val) => {
+        if (val === 0) return '0 mm (lygu)';
+        return val > 0 ? `+${val} mm (į vidų)` : `${val} mm (į išorę)`;
+      };
+
+      // Recommendations
+      const alerts = [];
+      if (Math.abs(leftTilt) >= 4 || Math.abs(rightTilt) >= 4) {
+        alerts.push({
+          type: 'warn',
+          text: `Sienos posvyris ≥ 4 mm (Kairė: ${leftTilt > 0 ? '+' : ''}${leftTilt} mm, Dešinė: ${rightTilt > 0 ? '+' : ''}${rightTilt} mm) — rekomenduojamas U profilis arba prailginta sieninė tarpinė PS-18 vietoje kampukų.`,
+        });
+      }
+      if (Math.abs(floorDelta) >= 4) {
+        alerts.push({
+          type: 'warn',
+          text: `Grindų nuolydis ${Math.abs(floorDelta)} mm (${floorDelta > 0 ? 'krenta į dešinę ↘' : 'krenta į kairę ↙'}) — stiklo gamyboje numatykite apačios nuolydį arba naudokite PS-18 apatinę tarpinę.`,
+        });
+      }
+      if (!isNiche && Math.abs(cornerAngle - 90) >= 1) {
+        alerts.push({
+          type: 'warn',
+          text: `Nestandartinis sienų kampas (${cornerAngle.toFixed(1)}°) — atkreipkite dėmesį į stabilizatoriaus ir slenksčio jungčių kampą.`,
+        });
+      }
+      if (isNiche && widthSpread >= 5) {
+        alerts.push({
+          type: 'info',
+          text: `Nišos pločio skirtumas ${widthSpread} mm (Min: ${minWidth} mm / Max: ${maxWidth} mm). Rekomenduojama skaičiuoti pagal siauriausią vietą arba koreguoti stiklo trapeciją.`,
+        });
+      }
+
+      const activeObstacleLabels = MEASUREMENT_OBSTACLES
+        .filter((o) => (m.obstacles || []).includes(o.id))
+        .map((o) => o.label);
+
+      const updateField = (field, value) => {
+        onChange({ ...m, [field]: value });
+      };
+
+      const stepField = (field, delta, min = -30, max = 30, step = 1) => {
+        const cur = Number(m[field]) || 0;
+        const next = Math.round((clamp(cur + delta, min, max)) * 10) / 10;
+        updateField(field, next);
+      };
+
+      const toggleObstacle = (id) => {
+        const cur = Array.isArray(m.obstacles) ? m.obstacles : [];
+        const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+        updateField('obstacles', next);
+      };
+
+      // Corner angle visualization geometry (right panel of SVG)
+      const angleDiffRad = ((cornerAngle - 90) * 3 * Math.PI) / 180; // exaggerated 3x
+      const cOriginX = 415;
+      const cOriginY = 72;
+      const armLen = 96;
+      const wallBEndX = cOriginX + Math.cos(angleDiffRad) * armLen;
+      const wallBEndY = cOriginY + Math.sin(angleDiffRad) * armLen;
+
+      return (
+        <div className="bg-slate-50/90 border border-slate-200 rounded-2xl p-4 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-700">
+                  Matavimo lapas ir sienų posvyriai
+                </span>
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">
+                  {model.code} • {isNiche ? 'Niša' : 'Kampinė / Kampas'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Sužymėkite sienų nuokrypius nuo vertikalės (mm), grindų nuolydį ir kliūtis — viskas iškart matosi brėžinyje.
+              </p>
+            </div>
+            {!readOnly && (
+              <div className="flex flex-wrap items-center gap-2">
+                {(minWidth !== null || m.heightLeft !== '' || m.heightRight !== '') && onApplyToDims && (
+                  <button
+                    type="button"
+                    onClick={() => onApplyToDims({ minWidth, minHeight: Math.min(hL, hR) })}
+                    className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-xs transition"
+                  >
+                    ↻ Pritaikyti į sąmatą
+                  </button>
+                )}
+                {hasMeasurementData(m) && onReset && (
+                  <button
+                    type="button"
+                    onClick={onReset}
+                    className="bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold px-2.5 py-1.5 rounded-lg transition"
+                  >
+                    ↺ Išvalyti
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* INTERAKTYVUS SVG BRĖŽINYS */}
+          <div className="bg-white rounded-xl border border-slate-200 p-2.5 shadow-xs">
+            <svg viewBox="0 0 560 275" className="w-full h-auto max-h-72 bg-slate-50/50 rounded-lg">
+              <defs>
+                <pattern id="wallHatch" width="8" height="8" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+                  <line x1="0" y1="0" x2="0" y2="8" stroke="#cbd5e1" strokeWidth="1.5" />
+                </pattern>
+              </defs>
+
+              {/* Title labels */}
+              <text x="190" y="18" textAnchor="middle" className="text-[10px] font-extrabold fill-slate-500 uppercase tracking-wider">
+                Vaizdas iš priekio (posvyriai padidinti vaizdumui)
+              </text>
+              <text x="462" y="18" textAnchor="middle" className="text-[10px] font-extrabold fill-slate-500 uppercase tracking-wider">
+                {isNiche ? 'Nišos pločiai' : 'Sienų kampas (90°)'}
+              </text>
+
+              {/* Plumb vertical reference lines (0 mm) */}
+              <line x1={leftBaseX} y1={topY - 8} x2={leftBaseX} y2={botY + 12} stroke="#94a3b8" strokeWidth="1" strokeDasharray="4,3" />
+              <line x1={rightBaseX} y1={topY - 8} x2={rightBaseX} y2={botY + 12} stroke="#94a3b8" strokeWidth="1" strokeDasharray="4,3" />
+
+              {/* Horizontal level reference line */}
+              <line x1={leftBaseX - 18} y1={botY} x2={rightBaseX + 18} y2={botY} stroke="#94a3b8" strokeWidth="1" strokeDasharray="4,3" />
+
+              {/* Glass / Opening area fill */}
+              <polygon
+                points={`${leftTopX},${topY} ${rightTopX},${topY} ${rightBaseX},${floorRightY} ${leftBaseX},${floorLeftY}`}
+                fill="#e0f2fe"
+                fillOpacity="0.45"
+                stroke="#0284c7"
+                strokeWidth="1.5"
+                strokeDasharray={isNiche ? 'none' : '5,3'}
+              />
+
+              {/* Left wall polygon */}
+              <polygon
+                points={`${leftTopX - 16},${topY - 6} ${leftTopX},${topY - 6} ${leftBaseX},${floorLeftY} ${leftBaseX - 16},${floorLeftY}`}
+                fill="url(#wallHatch)"
+                stroke="#334155"
+                strokeWidth="1.8"
+              />
+              {/* Left wall inner edge */}
+              <line x1={leftTopX} y1={topY - 6} x2={leftBaseX} y2={floorLeftY} stroke={getTiltColor(leftTilt)} strokeWidth="3" />
+
+              {/* Right wall (for Niche) or Right Glass / Wall B (for Corner) */}
+              {isNiche ? (
+                <>
+                  <polygon
+                    points={`${rightTopX},${topY - 6} ${rightTopX + 16},${topY - 6} ${rightBaseX + 16},${floorRightY} ${rightBaseX},${floorRightY}`}
+                    fill="url(#wallHatch)"
+                    stroke="#334155"
+                    strokeWidth="1.8"
+                  />
+                  <line x1={rightTopX} y1={topY - 6} x2={rightBaseX} y2={floorRightY} stroke={getTiltColor(rightTilt)} strokeWidth="3" />
+                </>
+              ) : (
+                <>
+                  <polygon
+                    points={`${rightTopX},${topY - 6} ${rightTopX + 14},${topY - 6} ${rightBaseX + 14},${floorRightY} ${rightBaseX},${floorRightY}`}
+                    fill="url(#wallHatch)"
+                    stroke="#64748b"
+                    strokeWidth="1.4"
+                    strokeDasharray="3,2"
+                  />
+                  <line x1={rightTopX} y1={topY - 6} x2={rightBaseX} y2={floorRightY} stroke={getTiltColor(rightTilt)} strokeWidth="3" />
+                </>
+              )}
+
+              {/* Floor line */}
+              <line x1={leftBaseX - 18} y1={floorLeftY} x2={rightBaseX + 18} y2={floorRightY} stroke="#1e293b" strokeWidth="3" strokeLinecap="round" />
+
+              {/* Left tilt callout */}
+              <rect x="8" y={topY - 12} width="72" height="22" rx="5" fill="#ffffff" stroke={getTiltColor(leftTilt)} strokeWidth="1.2" />
+              <text x="44" y={topY + 2} textAnchor="middle" className="text-[9.5px] font-extrabold" fill={getTiltColor(leftTilt)}>
+                L: {leftTilt > 0 ? `+${leftTilt}` : leftTilt} mm
+              </text>
+              <text x="44" y={topY + 20} textAnchor="middle" className="text-[8.5px] font-semibold fill-slate-500">
+                {leftTilt === 0 ? 'vertikali' : leftTilt > 0 ? 'virsta į vidų →' : '← į išorę'}
+              </text>
+
+              {/* Right tilt callout */}
+              <rect x="302" y={topY - 12} width="72" height="22" rx="5" fill="#ffffff" stroke={getTiltColor(rightTilt)} strokeWidth="1.2" />
+              <text x="338" y={topY + 2} textAnchor="middle" className="text-[9.5px] font-extrabold" fill={getTiltColor(rightTilt)}>
+                R: {rightTilt > 0 ? `+${rightTilt}` : rightTilt} mm
+              </text>
+              <text x="338" y={topY + 20} textAnchor="middle" className="text-[8.5px] font-semibold fill-slate-500">
+                {rightTilt === 0 ? 'vertikali' : rightTilt > 0 ? '← virsta į vidų' : 'į išorę →'}
+              </text>
+
+              {/* Width lines inside opening */}
+              <line x1={leftTopX + 4} y1={topY + 14} x2={rightTopX - 4} y2={topY + 14} stroke="#0369a1" strokeWidth="1" />
+              <text x="190" y={topY + 11} textAnchor="middle" className="text-[9.5px] font-bold fill-sky-800">
+                Viršus: {wTop !== null ? `${wTop} mm` : `${Math.round(baseW - leftTilt - rightTilt)} mm`}
+              </text>
+
+              <line x1={(leftTopX + leftBaseX) / 2 + 4} y1={(topY + botY) / 2} x2={(rightTopX + rightBaseX) / 2 - 4} y2={(topY + botY) / 2} stroke="#0369a1" strokeWidth="1" strokeDasharray="3,2" />
+              <text x="190" y={(topY + botY) / 2 - 4} textAnchor="middle" className="text-[9.5px] font-bold fill-sky-800">
+                Vidurys: {wMid !== null ? `${wMid} mm` : `${baseW} mm`}
+              </text>
+
+              <line x1={leftBaseX + 4} y1={botY - 18} x2={rightBaseX - 4} y2={botY - 18} stroke="#0369a1" strokeWidth="1" />
+              <text x="190" y={botY - 22} textAnchor="middle" className="text-[9.5px] font-bold fill-sky-800">
+                Apačia: {wBot !== null ? `${wBot} mm` : `${baseW} mm`}
+              </text>
+
+              {/* Floor height & slope labels */}
+              <text x={leftBaseX - 6} y={botY + 24} textAnchor="middle" className="text-[9.5px] font-bold fill-slate-700">
+                H_L: {hL} mm
+              </text>
+              <text x={rightBaseX + 6} y={botY + 24} textAnchor="middle" className="text-[9.5px] font-bold fill-slate-700">
+                H_R: {hR} mm
+              </text>
+              <rect
+                x="136"
+                y={botY + 12}
+                width="108"
+                height="18"
+                rx="5"
+                fill={Math.abs(floorDelta) >= 4 ? '#fef2f2' : '#f1f5f9'}
+                stroke={Math.abs(floorDelta) >= 4 ? '#ef4444' : '#cbd5e1'}
+                strokeWidth="1"
+              />
+              <text
+                x="190"
+                y={botY + 24}
+                textAnchor="middle"
+                className="text-[9px] font-extrabold"
+                fill={Math.abs(floorDelta) >= 4 ? '#b91c1c' : '#334155'}
+              >
+                {floorDelta === 0
+                  ? 'Grindys lygios (0 mm)'
+                  : `Nuolydis: ${Math.abs(floorDelta)} mm ${floorDelta > 0 ? '↘' : '↙'}`}
+              </text>
+
+              {/* Divider */}
+              <line x1="382" y1="26" x2="382" y2="236" stroke="#e2e8f0" strokeWidth="1.5" />
+
+              {/* Right panel: Corner angle OR Niche spread */}
+              {!isNiche ? (
+                <g>
+                  {/* Reference 90 deg dashed line */}
+                  <line x1={cOriginX} y1={cOriginY} x2={cOriginX + armLen} y2={cOriginY} stroke="#cbd5e1" strokeWidth="1.5" strokeDasharray="4,3" />
+                  {/* Wall A (vertical) */}
+                  <line x1={cOriginX} y1={cOriginY} x2={cOriginX} y2={cOriginY + armLen} stroke="#334155" strokeWidth="6" strokeLinecap="round" />
+                  {/* Wall B (actual angle) */}
+                  <line x1={cOriginX} y1={cOriginY} x2={wallBEndX} y2={wallBEndY} stroke="#334155" strokeWidth="6" strokeLinecap="round" />
+                  {/* Angle arc */}
+                  <path
+                    d={`M ${cOriginX + 26} ${cOriginY + Math.sin(angleDiffRad) * 26} A 26 26 0 0 1 ${cOriginX} ${cOriginY + 26}`}
+                    fill="none"
+                    stroke={Math.abs(cornerAngle - 90) >= 1 ? '#dc2626' : '#059669'}
+                    strokeWidth="2"
+                  />
+                  <text
+                    x={cOriginX + 48}
+                    y={cOriginY + 38}
+                    textAnchor="middle"
+                    className="text-[12px] font-black"
+                    fill={Math.abs(cornerAngle - 90) >= 1 ? '#dc2626' : '#059669'}
+                  >
+                    {cornerAngle.toFixed(1)}°
+                  </text>
+                  <text x={cOriginX + 48} y={cOriginY + 54} textAnchor="middle" className="text-[9px] font-bold fill-slate-500">
+                    {cornerAngle === 90 ? 'Status kampas' : cornerAngle < 90 ? 'Smailus kampas' : 'Bukas kampas'}
+                  </text>
+                  <text x={cOriginX + 42} y={cOriginY + 115} textAnchor="middle" className="text-[9px] font-semibold fill-slate-600">
+                    Pusė: {flipped ? 'Dešinė R' : 'Kairė L'}
+                  </text>
+                </g>
+              ) : (
+                <g>
+                  <rect x="400" y="48" width="138" height="125" rx="8" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.2" />
+                  <text x="469" y="70" textAnchor="middle" className="text-[10px] font-bold fill-slate-500">Išmatuoti pločiai</text>
+                  <text x="469" y="92" textAnchor="middle" className="text-[11px] font-extrabold fill-slate-800">
+                    Viršus: {wTop !== null ? `${wTop} mm` : '—'}
+                  </text>
+                  <text x="469" y="112" textAnchor="middle" className="text-[11px] font-extrabold fill-slate-800">
+                    Vidurys: {wMid !== null ? `${wMid} mm` : '—'}
+                  </text>
+                  <text x="469" y="132" textAnchor="middle" className="text-[11px] font-extrabold fill-slate-800">
+                    Apačia: {wBot !== null ? `${wBot} mm` : '—'}
+                  </text>
+                  <text
+                    x="469"
+                    y="156"
+                    textAnchor="middle"
+                    className="text-[10px] font-black"
+                    fill={widthSpread >= 5 ? '#dc2626' : '#059669'}
+                  >
+                    {minWidth !== null ? `Skirtumas Δ: ${widthSpread} mm` : 'Įveskite pločius'}
+                  </text>
+                </g>
+              )}
+
+              {/* Bottom obstacle / notes strip */}
+              <rect x="8" y="244" width="544" height="24" rx="6" fill="#f1f5f9" stroke="#e2e8f0" strokeWidth="1" />
+              <text x="18" y="260" className="text-[9.5px] font-bold fill-slate-700">
+                {activeObstacleLabels.length > 0
+                  ? `⚠ Kliūtys: ${activeObstacleLabels.join(' • ')}`
+                  : '✓ Kliūčių nepažymėta'}
+                {m.notes ? `  |  Pastaba: ${m.notes.slice(0, 48)}${m.notes.length > 48 ? '...' : ''}` : ''}
+              </text>
+            </svg>
+          </div>
+
+          {/* ĮVEDIMO LAUKAI (REDAGUOJAMI TIK MATAVIMO SKIRTUKAS) */}
+          {!readOnly && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Kairės sienos posvyris */}
+                <div className="bg-white border border-slate-200 rounded-xl p-3">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-xs font-bold text-slate-700">Kairė siena (posvyris viršuje)</label>
+                    <span className="text-[11px] font-bold" style={{ color: getTiltColor(leftTilt) }}>
+                      {formatTiltLabel(leftTilt)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => stepField('leftTiltMm', -1)}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-black text-slate-700 text-sm"
+                    >
+                      −
+                    </button>
+                    <input
+                      type="number"
+                      value={m.leftTiltMm ?? 0}
+                      onChange={(e) => updateField('leftTiltMm', parseInt(e.target.value, 10) || 0)}
+                      className="w-full text-center font-extrabold text-slate-900 border border-slate-300 rounded-lg py-1.5 text-sm"
+                    />
+                    <span className="text-xs font-bold text-slate-400">mm</span>
+                    <button
+                      type="button"
+                      onClick={() => stepField('leftTiltMm', 1)}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-black text-slate-700 text-sm"
+                    >
+                      +
+                    </button>
+                  </div>
+                  <div className="text-[10px] text-slate-400 mt-1">„+“ siena virsta į kabinos vidų, „−“ į išorę</div>
+                </div>
+
+                {/* Dešinės sienos posvyris */}
+                <div className="bg-white border border-slate-200 rounded-xl p-3">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-xs font-bold text-slate-700">
+                      {isNiche ? 'Dešinė siena (posvyris viršuje)' : 'Dešinė / B siena (posvyris viršuje)'}
+                    </label>
+                    <span className="text-[11px] font-bold" style={{ color: getTiltColor(rightTilt) }}>
+                      {formatTiltLabel(rightTilt)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => stepField('rightTiltMm', -1)}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-black text-slate-700 text-sm"
+                    >
+                      −
+                    </button>
+                    <input
+                      type="number"
+                      value={m.rightTiltMm ?? 0}
+                      onChange={(e) => updateField('rightTiltMm', parseInt(e.target.value, 10) || 0)}
+                      className="w-full text-center font-extrabold text-slate-900 border border-slate-300 rounded-lg py-1.5 text-sm"
+                    />
+                    <span className="text-xs font-bold text-slate-400">mm</span>
+                    <button
+                      type="button"
+                      onClick={() => stepField('rightTiltMm', 1)}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-black text-slate-700 text-sm"
+                    >
+                      +
+                    </button>
+                  </div>
+                  <div className="text-[10px] text-slate-400 mt-1">„+“ siena virsta į kabinos vidų, „−“ į išorę</div>
+                </div>
+              </div>
+
+              {/* Grindų aukščiai (Kairė / Dešinė) + Kampas arba Nišos 3 pločiai */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="bg-white border border-slate-200 rounded-xl p-2.5">
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Aukštis kairėje H_L (mm)</label>
+                  <input
+                    type="number"
+                    placeholder={String(baseH)}
+                    value={m.heightLeft ?? ''}
+                    onChange={(e) => updateField('heightLeft', e.target.value)}
+                    className="w-full font-bold text-slate-900 border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm"
+                  />
+                </div>
+                <div className="bg-white border border-slate-200 rounded-xl p-2.5">
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Aukštis dešinėje H_R (mm)</label>
+                  <input
+                    type="number"
+                    placeholder={String(baseH)}
+                    value={m.heightRight ?? ''}
+                    onChange={(e) => updateField('heightRight', e.target.value)}
+                    className="w-full font-bold text-slate-900 border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm"
+                  />
+                </div>
+
+                {!isNiche ? (
+                  <div className="bg-white border border-slate-200 rounded-xl p-2.5">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Sienų kampas (°)</label>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => stepField('cornerAngleDeg', -0.5, 80, 100, 0.5)}
+                        className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 font-bold text-xs"
+                      >
+                        −0.5
+                      </button>
+                      <input
+                        type="number"
+                        step="0.5"
+                        value={cornerAngle}
+                        onChange={(e) => updateField('cornerAngleDeg', parseFloat(e.target.value) || 90)}
+                        className="w-full text-center font-bold text-slate-900 border border-slate-300 rounded-lg py-1.5 text-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => stepField('cornerAngleDeg', 0.5, 80, 100, 0.5)}
+                        className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 font-bold text-xs"
+                      >
+                        +0.5
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="bg-white border border-slate-200 rounded-xl p-2.5">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Nišos pločiai (mm)</label>
+                    <div className="grid grid-cols-3 gap-1">
+                      <input
+                        type="number"
+                        placeholder="Virš."
+                        value={m.widthTop ?? ''}
+                        onChange={(e) => updateField('widthTop', e.target.value)}
+                        className="w-full font-bold text-slate-900 border border-slate-300 rounded px-1.5 py-1 text-xs"
+                      />
+                      <input
+                        type="number"
+                        placeholder="Vid."
+                        value={m.widthMid ?? ''}
+                        onChange={(e) => updateField('widthMid', e.target.value)}
+                        className="w-full font-bold text-slate-900 border border-slate-300 rounded px-1.5 py-1 text-xs"
+                      />
+                      <input
+                        type="number"
+                        placeholder="Apač."
+                        value={m.widthBot ?? ''}
+                        onChange={(e) => updateField('widthBot', e.target.value)}
+                        className="w-full font-bold text-slate-900 border border-slate-300 rounded px-1.5 py-1 text-xs"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Kliūtys ir pastabos */}
+              <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5">
+                <div className="text-[11px] font-bold uppercase text-slate-500">Kliūtys ir montavimo žymos</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {MEASUREMENT_OBSTACLES.map((obs) => {
+                    const active = (m.obstacles || []).includes(obs.id);
+                    return (
+                      <button
+                        key={obs.id}
+                        type="button"
+                        onClick={() => toggleObstacle(obs.id)}
+                        className={`px-2.5 py-1 rounded-full text-xs font-bold border transition ${
+                          active
+                            ? 'bg-rose-50 border-rose-300 text-rose-700'
+                            : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
+                        }`}
+                      >
+                        {active ? '✓ ' : '+ '}{obs.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <input
+                  type="text"
+                  placeholder="Papildoma matuotojo pastaba (pvz., bordiūras 15 mm, plytelės kraštas...)"
+                  value={m.notes || ''}
+                  onChange={(e) => updateField('notes', e.target.value)}
+                  className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* AUTOMATINĖS REKOMENDACIJOS */}
+          {alerts.length > 0 ? (
+            <div className="space-y-1.5">
+              {alerts.map((al, i) => (
+                <div
+                  key={i}
+                  className={`text-xs font-semibold px-3 py-2 rounded-lg border ${
+                    al.type === 'warn'
+                      ? 'bg-amber-50 border-amber-300 text-amber-900'
+                      : 'bg-sky-50 border-sky-200 text-sky-900'
+                  }`}
+                >
+                  ⚠ {al.text}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-xs font-semibold px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800">
+              ✓ Sienų posvyriai ir grindų nuolydis normos ribose (≤ 3 mm) — tinka standartinis montavimas.
+            </div>
+          )}
+        </div>
+      );
+    };
+
     // ============================================================================
     // 4. PAGRINDINĖ APLIKACIJA
     // ============================================================================
@@ -1447,6 +2057,38 @@
       const [clientAddress, setClientAddress] = useState('');
       const [clientNotes, setClientNotes] = useState('');
       const [copied, setCopied] = useState(false);
+
+      const [measurementsByModel, setMeasurementsByModel] = useState(() => {
+        try {
+          const saved = localStorage.getItem('d2d_cabin_measurements_v1');
+          return saved ? JSON.parse(saved) : {};
+        } catch {
+          return {};
+        }
+      });
+
+      const currentMeasurement = measurementsByModel[selectedModelId] || getDefaultMeasurement();
+
+      const updateCurrentMeasurement = (nextM) => {
+        setMeasurementsByModel((prev) => {
+          const updated = { ...prev, [selectedModelId]: nextM };
+          try { localStorage.setItem('d2d_cabin_measurements_v1', JSON.stringify(updated)); } catch {}
+          return updated;
+        });
+      };
+
+      const resetCurrentMeasurement = () => {
+        updateCurrentMeasurement(getDefaultMeasurement());
+      };
+
+      const applyMeasurementToDims = ({ minWidth, minHeight }) => {
+        setDims((prev) => ({
+          ...prev,
+          ...(minWidth != null && minWidth > 0 ? { widthA: minWidth } : {}),
+          ...(minHeight != null && minHeight > 0 ? { height: minHeight } : {}),
+        }));
+        setCustomGlassOverrides({});
+      };
 
       const [pricing, setPricing] = useState(() => {
         try {
@@ -1979,6 +2621,18 @@
           `Darbų kaina: ${calculation.workCost.toFixed(2)} €`,
           pricing.includeVat ? `PVM (21%): ${calculation.vatAmount.toFixed(2)} €` : null,
           `GALUTINĖ SUMA: ${calculation.grandTotal.toFixed(2)} €`,
+          hasMeasurementData(currentMeasurement) ? `----------------------------------------` : null,
+          hasMeasurementData(currentMeasurement)
+            ? `MATAVIMO DUOMENYS: Posvyris L=${currentMeasurement.leftTiltMm || 0} mm, R=${currentMeasurement.rightTiltMm || 0} mm` +
+              (!selectedModel.id.includes('niche') ? `, Kampas=${currentMeasurement.cornerAngleDeg ?? 90}°` : '') +
+              ((currentMeasurement.heightLeft || currentMeasurement.heightRight)
+                ? `, H_L=${currentMeasurement.heightLeft || dims.height} mm, H_R=${currentMeasurement.heightRight || dims.height} mm`
+                : '') +
+              (currentMeasurement.obstacles?.length
+                ? `, Kliūtys: ${MEASUREMENT_OBSTACLES.filter((o) => currentMeasurement.obstacles.includes(o.id)).map((o) => o.label).join(', ')}`
+                : '') +
+              (currentMeasurement.notes ? `, Pastaba: ${currentMeasurement.notes}` : '')
+            : null,
           clientNotes ? `Pastabos: ${clientNotes}` : null,
         ].filter(Boolean);
 
@@ -2339,6 +2993,17 @@
                           </div>
                         )}
                       </div>
+
+                      {/* MATAVIMO LAPAS IR SIENŲ POSVYRIŲ BRĖŽINYS */}
+                      <WallTiltMeasurementBlueprint
+                        model={selectedModel}
+                        dims={dims}
+                        flipped={flipped}
+                        measurement={currentMeasurement}
+                        onChange={updateCurrentMeasurement}
+                        onApplyToDims={applyMeasurementToDims}
+                        onReset={resetCurrentMeasurement}
+                      />
                     </section>
 
                     {/* STIKLAS IR FURNITŪRA */}
@@ -2990,6 +3655,19 @@
                     </div>
                   </div>
                 </section>
+
+                {/* MATAVIMO LAPAS IR SIENŲ POSVYRIAI (SPAUSDINIMUI) */}
+                {hasMeasurementData(currentMeasurement) && (
+                  <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm break-inside-avoid">
+                    <WallTiltMeasurementBlueprint
+                      model={selectedModel}
+                      dims={dims}
+                      flipped={flipped}
+                      measurement={currentMeasurement}
+                      readOnly={true}
+                    />
+                  </section>
+                )}
 
                 {/* 2. GALE — STIKLO GAMYBINIAI BRĖŽINIAI SU MATMENIMIS */}
                 <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4 print-break">
