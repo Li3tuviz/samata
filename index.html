@@ -399,6 +399,12 @@
 
     const get90MagnetDed = (thicknessStr) => (String(thicknessStr) === '10' ? 16 : 18);
     const getClampsCountByWidth = (widthMm) => (Number(widthMm) <= 300 ? 3 : 2);
+    const calcSlidingPair = (totalWidth, wallDed = 2, overlap = 35) => {
+      const w = Math.max(200, Number(totalWidth) || 900);
+      const fixedW = Math.max(100, Math.round((w - 50 + overlap - wallDed) / 2));
+      const doorW = fixedW + 50;
+      return { fixedW, doorW };
+    };
 
     const getEffectiveDims = (model, dims, flipped) => {
       if (!flipped) return dims;
@@ -440,10 +446,9 @@
         calcGlasses: (dims, ded, flipped, opts = {}) => {
           const eff = getEffectiveDims({ id: 'corner_sliding_2' }, dims, flipped);
           const wallDed = ded.wallGapProfile ?? 2;
-          const fixed1W = Math.max(100, Math.round(eff.widthA * 0.48 - wallDed));
-          const door1W = Math.max(100, Math.round(eff.widthA * 0.52 + ded.slidingOverlap));
-          const fixed2W = Math.max(100, Math.round(eff.widthB * 0.48 - wallDed));
-          const door2W = Math.max(100, Math.round(eff.widthB * 0.52 + ded.slidingOverlap));
+          const overlap = ded.slidingOverlap ?? 35;
+          const { fixedW: fixed1W, doorW: door1W } = calcSlidingPair(eff.widthA, wallDed, overlap);
+          const { fixedW: fixed2W, doorW: door2W } = calcSlidingPair(eff.widthB, wallDed, overlap);
           const fixedH = Math.max(200, eff.height - ded.fixedHeightDed);
           const doorH = Math.max(200, eff.height - ded.slidingHeightDed);
           const kLabel = 'SF-04S';
@@ -803,8 +808,8 @@
         calcGlasses: (dims, ded, flipped, opts = {}) => {
           const eff = getEffectiveDims({ id: 'sliding_two_fixed' }, dims, flipped);
           const wallDed = ded.wallGapProfile ?? 2;
-          const frontFixedW = Math.max(100, Math.round(eff.widthA * 0.5 - wallDed));
-          const doorW = Math.max(100, Math.round(eff.widthA * 0.5 + ded.slidingOverlap));
+          const overlap = ded.slidingOverlap ?? 35;
+          const { fixedW: frontFixedW, doorW } = calcSlidingPair(eff.widthA, wallDed, overlap);
           const sideFixedW = Math.max(100, eff.widthB - wallDed);
           const fixedH = Math.max(200, eff.height - ded.fixedHeightDed);
           const doorH = Math.max(200, eff.height - ded.slidingHeightDed);
@@ -1032,8 +1037,8 @@
         ],
         calcGlasses: (dims, ded, flipped, opts = {}) => {
           const wallDed = ded.wallGapProfile ?? 2;
-          const fixedW = Math.max(100, Math.round(dims.widthA * 0.5 - wallDed));
-          const doorW = Math.max(100, Math.round(dims.widthA * 0.5 + ded.slidingOverlap));
+          const overlap = ded.slidingOverlap ?? 35;
+          const { fixedW, doorW } = calcSlidingPair(dims.widthA, wallDed, overlap);
           const fixedH = Math.max(200, dims.height - ded.fixedHeightDed);
           const doorH = Math.max(200, dims.height - ded.slidingHeightDed);
           const kLabel = 'SF-04S';
