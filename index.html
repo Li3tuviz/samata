@@ -1686,14 +1686,54 @@
       const groups = parseGlassHoleGroups(glass, flipped);
       const w = Math.max(100, Number(glass.width) || 600);
       const h = Math.max(200, Number(glass.height) || 2000);
-      // Proportional glass box inside SVG (viewBox 0 0 240 250)
-      const maxBoxW = 112;
-      const maxBoxH = 166;
+      // Proportional glass box inside CAD SVG (viewBox 0 0 280 280)
+      const maxBoxW = 114;
+      const maxBoxH = 176;
       const scale = Math.min(maxBoxW / w, maxBoxH / h);
-      const rectW = Math.max(46, Math.round(w * scale));
-      const rectH = Math.max(100, Math.round(h * scale));
-      const rx = Math.round(126 - rectW / 2);
-      const ry = Math.round(122 - rectH / 2);
+      const rectW = Math.max(54, Math.round(w * scale));
+      const rectH = Math.max(110, Math.round(h * scale));
+      const rx = Math.round(140 - rectW / 2);
+      const ry = Math.round(138 - rectH / 2);
+      const rx2 = rx + rectW;
+      const ry2 = ry + rectH;
+
+      // Helper: CAD dimension line with ticks
+      const DimLineH = ({ x1, x2, y, label, extY1, extY2, color = '#475569' }) => (
+        <g>
+          {extY1 != null && <line x1={x1} y1={extY1} x2={x1} y2={y + (y < extY1 ? -3 : 3)} stroke="#94a3b8" strokeWidth="0.7" />}
+          {extY2 != null && <line x1={x2} y1={extY2} x2={x2} y2={y + (y < extY2 ? -3 : 3)} stroke="#94a3b8" strokeWidth="0.7" />}
+          <line x1={x1} y1={y} x2={x2} y2={y} stroke={color} strokeWidth="0.9" />
+          <line x1={x1 - 2} y1={y + 2} x2={x1 + 2} y2={y - 2} stroke={color} strokeWidth="1.1" />
+          <line x1={x2 - 2} y1={y + 2} x2={x2 + 2} y2={y - 2} stroke={color} strokeWidth="1.1" />
+          <text x={(x1 + x2) / 2} y={y - 3.5} textAnchor="middle" className="text-[8.5px] font-extrabold" fill={color}>
+            {label}
+          </text>
+        </g>
+      );
+
+      const DimLineV = ({ x, y1, y2, label, extX1, extX2, color = '#475569', textSide = 'left' }) => {
+        const midY = (y1 + y2) / 2;
+        const tx = textSide === 'left' ? x - 4 : x + 4;
+        return (
+          <g>
+            {extX1 != null && <line x1={extX1} y1={y1} x2={x + (x < extX1 ? -3 : 3)} y2={y1} stroke="#94a3b8" strokeWidth="0.7" />}
+            {extX2 != null && <line x1={extX2} y1={y2} x2={x + (x < extX2 ? -3 : 3)} y2={y2} stroke="#94a3b8" strokeWidth="0.7" />}
+            <line x1={x} y1={y1} x2={x} y2={y2} stroke={color} strokeWidth="0.9" />
+            <line x1={x - 2} y1={y1 + 2} x2={x + 2} y2={y1 - 2} stroke={color} strokeWidth="1.1" />
+            <line x1={x - 2} y1={y2 + 2} x2={x + 2} y2={y2 - 2} stroke={color} strokeWidth="1.1" />
+            <text
+              x={tx}
+              y={midY}
+              textAnchor="middle"
+              transform={`rotate(-90 ${tx} ${midY})`}
+              className="text-[8.5px] font-extrabold"
+              fill={color}
+            >
+              {label}
+            </text>
+          </g>
+        );
+      };
 
       return (
         <div className="bg-white rounded-2xl border border-slate-300 p-4 shadow-xs break-inside-avoid">
@@ -1712,117 +1752,135 @@
 
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
             <div className="sm:col-span-6">
-              <svg viewBox="0 0 240 250" className="w-full h-56 bg-sky-50/40 border border-sky-200 rounded-xl">
-                {/* Height dimension line (left) */}
-                <line x1={rx - 18} y1={ry} x2={rx - 18} y2={ry + rectH} stroke="#475569" strokeWidth="1" />
-                <line x1={rx - 22} y1={ry} x2={rx - 14} y2={ry} stroke="#475569" strokeWidth="1" />
-                <line x1={rx - 22} y1={ry + rectH} x2={rx - 14} y2={ry + rectH} stroke="#475569" strokeWidth="1" />
-                <text x={rx - 25} y={ry + rectH / 2} textAnchor="middle" transform={`rotate(-90 ${rx - 25} ${ry + rectH / 2})`} className="text-[10px] font-extrabold fill-slate-700">
-                  {glass.height} mm
-                </text>
-
-                {/* Width dimension line (top) */}
-                <line x1={rx} y1={ry - 14} x2={rx + rectW} y2={ry - 14} stroke="#475569" strokeWidth="1" />
-                <line x1={rx} y1={ry - 18} x2={rx} y2={ry - 10} stroke="#475569" strokeWidth="1" />
-                <line x1={rx + rectW} y1={ry - 18} x2={rx + rectW} y2={ry - 10} stroke="#475569" strokeWidth="1" />
-                <text x={rx + rectW / 2} y={ry - 20} textAnchor="middle" className="text-[10px] font-extrabold fill-slate-700">
-                  {glass.width} mm
-                </text>
+              <svg viewBox="0 0 280 280" className="w-full h-64 bg-white border border-slate-200 rounded-xl">
+                {/* Outer overall dimensions */}
+                <DimLineH x1={rx} x2={rx2} y={ry - 24} extY1={ry} extY2={ry} label={`${glass.width}`} color="#0f172a" />
+                <DimLineV x={rx - 44} y1={ry} y2={ry2} extX1={rx} extX2={rx} label={`${glass.height}`} color="#0f172a" textSide="left" />
 
                 {/* Glass rectangle */}
-                <rect x={rx} y={ry} width={rectW} height={rectH} rx="2" fill="#e0f2fe" fillOpacity="0.7" stroke="#0284c7" strokeWidth="2" />
+                <rect x={rx} y={ry} width={rectW} height={rectH} rx="1.5" fill="#e0f2fe" fillOpacity="0.65" stroke="#0284c7" strokeWidth="2" />
 
-                {/* Holes rendered with exact positions & callouts */}
+                {/* CAD holes + extension & dimension lines */}
                 {groups.map((grp, gIdx) => {
                   if (grp.type === 'hinges') {
-                    const hx = grp.side === 'left' ? rx + 10 : rx + rectW - 10;
-                    const topY = ry + 22;
-                    const botY = ry + rectH - 22;
-                    const lblX = grp.side === 'left' ? rx + 18 : rx + rectW - 18;
-                    const anchor = grp.side === 'left' ? 'start' : 'end';
+                    const isLeft = grp.side === 'left';
+                    const hx = isLeft ? rx + 11 : rx2 - 11;
+                    const topY = ry + 24;
+                    const botY = ry2 - 24;
+                    const dimX = isLeft ? rx - 20 : rx2 + 20;
+                    const tSide = isLeft ? 'left' : 'right';
+                    const edgeX = isLeft ? rx : rx2;
+
                     return (
                       <g key={gIdx}>
+                        {/* 4 holes with crosshairs */}
                         {[topY - 5, topY + 5, botY - 5, botY + 5].map((cy, k) => (
                           <g key={k}>
                             <circle cx={hx} cy={cy} r="3.2" fill="#ffffff" stroke="#dc2626" strokeWidth="1.4" />
-                            <circle cx={hx} cy={cy} r="0.8" fill="#dc2626" />
+                            <line x1={hx - 4.5} y1={cy} x2={hx + 4.5} y2={cy} stroke="#dc2626" strokeWidth="0.6" />
+                            <line x1={hx} y1={cy - 4.5} x2={hx} y2={cy + 4.5} stroke="#dc2626" strokeWidth="0.6" />
                           </g>
                         ))}
-                        <text x={lblX} y={topY - 2} textAnchor={anchor} className="text-[8px] font-extrabold fill-rose-700">
-                          2× {grp.dia} (c/c {grp.ccMm})
-                        </text>
-                        <text x={lblX} y={topY + 8} textAnchor={anchor} className="text-[7.5px] font-bold fill-slate-600">
-                          {grp.topMm}↑ • {grp.edgeMm}→
-                        </text>
-                        <text x={lblX} y={botY - 2} textAnchor={anchor} className="text-[8px] font-extrabold fill-rose-700">
-                          2× {grp.dia} (c/c {grp.ccMm})
-                        </text>
-                        <text x={lblX} y={botY + 8} textAnchor={anchor} className="text-[7.5px] font-bold fill-slate-600">
-                          {grp.botMm}↓ • {grp.edgeMm}→
+                        {/* Vertical dimension ticks from top & bottom + center-to-center */}
+                        <DimLineV x={dimX} y1={ry} y2={topY} extX1={edgeX} extX2={hx} label={grp.topMm} color="#b91c1c" textSide={tSide} />
+                        <DimLineV x={dimX} y1={topY - 5} y2={topY + 5} extX1={hx} extX2={hx} label={grp.ccMm} color="#b91c1c" textSide={tSide} />
+                        <DimLineV x={dimX} y1={botY} y2={ry2} extX1={hx} extX2={edgeX} label={grp.botMm} color="#b91c1c" textSide={tSide} />
+                        {/* Horizontal dimension from edge to hole center at bottom */}
+                        <DimLineH x1={Math.min(edgeX, hx)} x2={Math.max(edgeX, hx)} y={ry2 + 16} extY1={botY + 5} extY2={ry2} label={grp.edgeMm} color="#b91c1c" />
+                        {/* Diameter callout */}
+                        <text x={isLeft ? hx + 8 : hx - 8} y={topY + 2} textAnchor={isLeft ? 'start' : 'end'} className="text-[8px] font-black fill-rose-700">
+                          4×{grp.dia}
                         </text>
                       </g>
                     );
                   }
 
                   if (grp.type === 'clamps') {
-                    const cx = grp.side === 'left' ? rx + 8 : rx + rectW - 8;
-                    const ys = grp.count >= 3 ? [ry + 22, ry + rectH / 2, ry + rectH - 22] : [ry + 22, ry + rectH - 22];
-                    const lblX = grp.side === 'left' ? rx + 15 : rx + rectW - 15;
-                    const anchor = grp.side === 'left' ? 'start' : 'end';
+                    const isLeft = grp.side === 'left';
+                    const cx = isLeft ? rx + 9 : rx2 - 9;
+                    const topY = ry + 24;
+                    const botY = ry2 - 24;
+                    const ys = grp.count >= 3 ? [topY, (ry + ry2) / 2, botY] : [topY, botY];
+                    const dimX = isLeft ? rx - 20 : rx2 + 20;
+                    const tSide = isLeft ? 'left' : 'right';
+                    const edgeX = isLeft ? rx : rx2;
+
                     return (
                       <g key={gIdx}>
                         {ys.map((cy, k) => (
                           <g key={k}>
                             <circle cx={cx} cy={cy} r="3.6" fill="#ffffff" stroke="#dc2626" strokeWidth="1.5" />
-                            <text x={lblX} y={cy + 3} textAnchor={anchor} className="text-[8px] font-extrabold fill-rose-700">
-                              {grp.dia} ({grp.edgeMm}mm)
-                            </text>
+                            <line x1={cx - 5} y1={cy} x2={cx + 5} y2={cy} stroke="#dc2626" strokeWidth="0.6" />
+                            <line x1={cx} y1={cy - 5} x2={cx} y2={cy + 5} stroke="#dc2626" strokeWidth="0.6" />
                           </g>
                         ))}
+                        <DimLineV x={dimX} y1={ry} y2={topY} extX1={edgeX} extX2={cx} label={grp.topMm} color="#b91c1c" textSide={tSide} />
+                        <DimLineV x={dimX} y1={botY} y2={ry2} extX1={cx} extX2={edgeX} label={grp.botMm} color="#b91c1c" textSide={tSide} />
+                        <DimLineH x1={Math.min(edgeX, cx)} x2={Math.max(edgeX, cx)} y={ry2 + 16} extY1={botY} extY2={ry2} label={grp.edgeMm} color="#b91c1c" />
+                        <text x={isLeft ? cx + 8 : cx - 8} y={topY + 3} textAnchor={isLeft ? 'start' : 'end'} className="text-[8px] font-black fill-rose-700">
+                          {grp.count}×{grp.dia}
+                        </text>
                       </g>
                     );
                   }
 
                   if (grp.type === 'knob') {
-                    const kx = grp.side === 'left' ? rx + 11 : rx + rectW - 11;
-                    const ky = ry + rectH * 0.52;
-                    const lblX = grp.side === 'left' ? rx + 17 : rx + rectW - 17;
-                    const anchor = grp.side === 'left' ? 'start' : 'end';
+                    const isLeft = grp.side === 'left';
+                    const kx = isLeft ? rx + 12 : rx2 - 12;
+                    const ky = ry + rectH * 0.5;
+                    const dimX = isLeft ? rx - 20 : rx2 + 20;
+                    const tSide = isLeft ? 'left' : 'right';
+                    const edgeX = isLeft ? rx : rx2;
+
                     return (
                       <g key={gIdx}>
                         <circle cx={kx} cy={ky} r="3.2" fill="#ffffff" stroke="#dc2626" strokeWidth="1.5" />
-                        <text x={lblX} y={ky - 2} textAnchor={anchor} className="text-[8px] font-extrabold fill-rose-700">
-                          {grp.dia} ranken.
-                        </text>
-                        <text x={lblX} y={ky + 7} textAnchor={anchor} className="text-[7.5px] font-bold fill-slate-600">
-                          {grp.botMm}mm↑ • {grp.edgeMm}mm
+                        <line x1={kx - 4.5} y1={ky} x2={kx + 4.5} y2={ky} stroke="#dc2626" strokeWidth="0.6" />
+                        <line x1={kx} y1={ky - 4.5} x2={kx} y2={ky + 4.5} stroke="#dc2626" strokeWidth="0.6" />
+                        <DimLineV x={dimX} y1={ky} y2={ry2} extX1={kx} extX2={edgeX} label={grp.botMm} color="#0369a1" textSide={tSide} />
+                        <DimLineH x1={Math.min(edgeX, kx)} x2={Math.max(edgeX, kx)} y={ry2 + 29} extY1={ky} extY2={ry2} label={grp.edgeMm} color="#0369a1" />
+                        <text x={isLeft ? kx + 7 : kx - 7} y={ky + 3} textAnchor={isLeft ? 'start' : 'end'} className="text-[8px] font-black fill-sky-800">
+                          {grp.dia}
                         </text>
                       </g>
                     );
                   }
 
                   if (grp.type === 'rollers' || grp.type === 'rail') {
-                    const yPos = ry + 11;
+                    const hy = ry + 12;
+                    const lx = rx + 13;
+                    const rxHole = rx2 - 13;
                     return (
                       <g key={gIdx}>
-                        {[rx + 12, rx + rectW - 12].map((cx, k) => (
-                          <circle key={k} cx={cx} cy={yPos} r="3.6" fill="#ffffff" stroke="#dc2626" strokeWidth="1.5" />
+                        {[lx, rxHole].map((cx, k) => (
+                          <g key={k}>
+                            <circle cx={cx} cy={hy} r="3.5" fill="#ffffff" stroke="#dc2626" strokeWidth="1.5" />
+                            <line x1={cx - 5} y1={hy} x2={cx + 5} y2={hy} stroke="#dc2626" strokeWidth="0.6" />
+                            <line x1={cx} y1={hy - 5} x2={cx} y2={hy + 5} stroke="#dc2626" strokeWidth="0.6" />
+                          </g>
                         ))}
-                        <text x={rx + rectW / 2} y={yPos + 12} textAnchor="middle" className="text-[8px] font-extrabold fill-rose-700">
-                          2× {grp.dia} ({grp.topMm}↓ • {grp.edgeMm}→)
+                        <DimLineH x1={rx} x2={lx} y={ry - 11} extY1={ry} extY2={hy} label={grp.edgeMm} color="#b91c1c" />
+                        <DimLineH x1={rxHole} x2={rx2} y={ry - 11} extY1={hy} extY2={ry} label={grp.edgeMm} color="#b91c1c" />
+                        <DimLineV x={rx2 + 18} y1={ry} y2={hy} extX1={rx2} extX2={rxHole} label={grp.topMm} color="#b91c1c" textSide="right" />
+                        <text x={(rx + rx2) / 2} y={hy + 12} textAnchor="middle" className="text-[8px] font-black fill-rose-700">
+                          2×{grp.dia}
                         </text>
                       </g>
                     );
                   }
 
                   if (grp.type === 'connector') {
-                    const cx = grp.side === 'left' ? rx + 11 : rx + rectW - 11;
+                    const isLeft = grp.side === 'left';
+                    const cx = isLeft ? rx + 11 : rx2 - 11;
                     const cy = ry + 12;
+                    const edgeX = isLeft ? rx : rx2;
                     return (
                       <g key={gIdx}>
                         <circle cx={cx} cy={cy} r="3.4" fill="#ffffff" stroke="#dc2626" strokeWidth="1.5" />
-                        <text x={rx + rectW / 2} y={cy + 12} textAnchor="middle" className="text-[8px] font-extrabold fill-rose-700">
-                          {grp.dia} ({grp.topMm}↓ • {grp.edgeMm}→)
+                        <DimLineH x1={Math.min(edgeX, cx)} x2={Math.max(edgeX, cx)} y={ry - 11} extY1={ry} extY2={cy} label={grp.edgeMm} color="#b91c1c" />
+                        <DimLineV x={isLeft ? rx - 18 : rx2 + 18} y1={ry} y2={cy} extX1={edgeX} extX2={cx} label={grp.topMm} color="#b91c1c" textSide={isLeft ? 'left' : 'right'} />
+                        <text x={isLeft ? cx + 8 : cx - 8} y={cy + 3} textAnchor={isLeft ? 'start' : 'end'} className="text-[8px] font-black fill-rose-700">
+                          {grp.dia}
                         </text>
                       </g>
                     );
@@ -1831,8 +1889,8 @@
                   return null;
                 })}
 
-                <text x="120" y="236" textAnchor="middle" className="text-[10px] font-extrabold fill-rose-700">
-                  Skylių iš viso: {glass.holes} vnt. {Number(glass.holes) === 0 ? '(Be skylių)' : ''}
+                <text x="140" y="272" textAnchor="middle" className="text-[9.5px] font-extrabold fill-slate-700">
+                  Skylių: {glass.holes} vnt. {Number(glass.holes) === 0 ? '(Be skylių)' : '(matmenys mm)'}
                 </text>
               </svg>
             </div>
