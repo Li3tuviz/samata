@@ -1563,13 +1563,137 @@
       );
     };
 
-    const GlassTechnicalDrawingCard = ({ glass, index, glassThickness, glassTypeName }) => {
-      const holeCount = Math.min(Number(glass.holes) || 0, 12);
-      const holePositions = [];
-      for (let h = 0; h < holeCount; h++) {
-        const ratio = (h + 1) / (holeCount + 1);
-        holePositions.push(ratio);
+    const parseGlassHoleGroups = (glass, flipped = false) => {
+      const details = Array.isArray(glass.holeDetails) ? glass.holeDetails : [];
+      const allText = [...details, glass.machining || ''].join(' | ');
+      const nameLow = (glass.name || '').toLowerCase();
+      const isDoor = nameLow.includes('durys');
+      const isInfill = nameLow.includes('intarpas');
+      const isSlidingDoor = nameLow.includes('stumdomos durys');
+
+      const groups = [];
+
+      // 1. Vyriai (4x Ø16 or Ø14)
+      const hingeMatch = allText.match(/4×\s*Ø(\d+)\s*mm\s*vyriams[^|]*/i);
+      if (hingeMatch) {
+        const dia = hingeMatch[1];
+        const edgeMatch = allText.match(/(\d+)\s*mm nuo krašto/);
+        const ccMatch = allText.match(/tarp centrų\s*(\d+)\s*mm/);
+        const topBotMatch = allText.match(/\((\d+)\s*\/\s*(\d+)\s*mm\)/) || allText.match(/viršus\s*(\d+)\s*\/\s*apačia\s*(\d+)\s*mm/);
+        const edgeMm = edgeMatch ? edgeMatch[1] : (dia === '14' ? '31' : '38');
+        const ccMm = ccMatch ? ccMatch[1] : (dia === '14' ? '50' : '32');
+        const topMm = topBotMatch ? topBotMatch[1] : '250';
+        const botMm = topBotMatch ? topBotMatch[2] : '250';
+        // For door: hinges on left when !flipped, right when flipped. For infill: opposite side of door!
+        const side = isInfill ? (flipped ? 'left' : 'right') : (flipped ? 'right' : 'left');
+        groups.push({
+          type: 'hinges',
+          side,
+          dia: `Ø${dia}`,
+          count: 4,
+          edgeMm,
+          ccMm,
+          topMm,
+          botMm,
+          label: `Vyriai: 4× Ø${dia} mm (${edgeMm} mm nuo krašto, tarp centrų ${ccMm} mm, viršus ${topMm} / apačia ${botMm} mm)`,
+        });
       }
+
+      // 2. Rankenėlė (1x Ø10)
+      const knobMatch = allText.match(/1×\s*Ø(\d+)\s*mm\s*rankenėlei[^(|]*\((\d+)\s*mm\)/i);
+      if (knobMatch) {
+        const dia = knobMatch[1];
+        const hMm = knobMatch[2];
+        const side = flipped ? 'left' : 'right';
+        groups.push({
+          type: 'knob',
+          side,
+          dia: `Ø${dia}`,
+          count: 1,
+          edgeMm: '50',
+          botMm: hMm,
+          label: `Rankenėlė: 1× Ø${dia} mm (50 mm nuo krašto, ${hMm} mm nuo apačios)`,
+        });
+      }
+
+      // 3. Kampukai prie sienos (2x or 3x Ø18)
+      const clampMatch = allText.match(/(\d+)×\s*Ø(\d+)\s*mm\s*kampukams/i);
+      if (clampMatch) {
+        const count = parseInt(clampMatch[1], 10) || 2;
+        const dia = clampMatch[2];
+        const edgeMatch = allText.match(/kampukams\s*\((\d+)\s*mm nuo krašto\)/i);
+        const edgeMm = edgeMatch ? edgeMatch[1] : '25';
+        const side = isInfill ? (flipped ? 'right' : 'left') : (flipped ? 'left' : 'right');
+        groups.push({
+          type: 'clamps',
+          side,
+          dia: `Ø${dia}`,
+          count,
+          edgeMm,
+          topMm: '250',
+          botMm: '250',
+          label: `Kampukai: ${count}× Ø${dia} mm (${edgeMm} mm nuo krašto, 250 mm nuo viršaus/apačios${count >= 3 ? ' + centras' : ''})`,
+        });
+      }
+
+      // 4. Stumdomų durų ratukai (2x Ø18)
+      if (/ratukams/i.test(allText) || isSlidingDoor) {
+        const rMatch = allText.match(/2×\s*Ø(\d+)\s*mm\s*ratukams/i);
+        const dia = rMatch ? rMatch[1] : '18';
+        groups.push({
+          type: 'rollers',
+          side: 'top',
+          dia: `Ø${dia}`,
+          count: 2,
+          edgeMm: '50',
+          topMm: '45',
+          label: `Ratukai: 2× Ø${dia} mm (50 mm nuo šonų, 45 mm nuo viršaus)`,
+        });
+      }
+
+      // 5. Bėgelio kartis (2x Ø18)
+      if (/karčiai/i.test(allText)) {
+        const kMatch = allText.match(/2×\s*Ø(\d+)\s*mm\s*skylės/i);
+        const dia = kMatch ? kMatch[1] : '18';
+        groups.push({
+          type: 'rail',
+          side: 'top',
+          dia: `Ø${dia}`,
+          count: 2,
+          edgeMm: '50',
+          topMm: '45',
+          label: `Bėgelio kartis: 2× Ø${dia} mm (50 mm nuo šonų, 45 mm nuo viršaus)`,
+        });
+      }
+
+      // 6. Jungtis OF-WS-4Q (1x Ø12)
+      if (/OF-WS-4Q/i.test(allText)) {
+        groups.push({
+          type: 'connector',
+          side: flipped ? 'right' : 'left',
+          dia: 'Ø12',
+          count: 1,
+          edgeMm: '35',
+          topMm: '45',
+          label: 'Jungtis OF-WS-4Q: 1× Ø12 mm (35 mm nuo krašto, 45 mm nuo viršaus)',
+        });
+      }
+
+      return groups;
+    };
+
+    const GlassTechnicalDrawingCard = ({ glass, index, glassThickness, glassTypeName, flipped = false }) => {
+      const groups = parseGlassHoleGroups(glass, flipped);
+      const w = Math.max(100, Number(glass.width) || 600);
+      const h = Math.max(200, Number(glass.height) || 2000);
+      // Proportional glass box inside SVG (viewBox 0 0 240 250)
+      const maxBoxW = 112;
+      const maxBoxH = 166;
+      const scale = Math.min(maxBoxW / w, maxBoxH / h);
+      const rectW = Math.max(46, Math.round(w * scale));
+      const rectH = Math.max(100, Math.round(h * scale));
+      const rx = Math.round(126 - rectW / 2);
+      const ry = Math.round(122 - rectH / 2);
 
       return (
         <div className="bg-white rounded-2xl border border-slate-300 p-4 shadow-xs break-inside-avoid">
@@ -1586,55 +1710,161 @@
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-            <div className="sm:col-span-5">
-              <svg viewBox="0 0 180 210" className="w-full h-44 bg-sky-50/50 border border-sky-200 rounded-xl">
-                <line x1="18" y1="24" x2="18" y2="176" stroke="#475569" strokeWidth="1" />
-                <text x="12" y="100" textAnchor="middle" transform="rotate(-90 12 100)" className="text-[10px] font-bold fill-slate-700">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
+            <div className="sm:col-span-6">
+              <svg viewBox="0 0 240 250" className="w-full h-56 bg-sky-50/40 border border-sky-200 rounded-xl">
+                {/* Height dimension line (left) */}
+                <line x1={rx - 18} y1={ry} x2={rx - 18} y2={ry + rectH} stroke="#475569" strokeWidth="1" />
+                <line x1={rx - 22} y1={ry} x2={rx - 14} y2={ry} stroke="#475569" strokeWidth="1" />
+                <line x1={rx - 22} y1={ry + rectH} x2={rx - 14} y2={ry + rectH} stroke="#475569" strokeWidth="1" />
+                <text x={rx - 25} y={ry + rectH / 2} textAnchor="middle" transform={`rotate(-90 ${rx - 25} ${ry + rectH / 2})`} className="text-[10px] font-extrabold fill-slate-700">
                   {glass.height} mm
                 </text>
 
-                <line x1="42" y1="14" x2="158" y2="14" stroke="#475569" strokeWidth="1" />
-                <text x="100" y="10" textAnchor="middle" className="text-[10px] font-bold fill-slate-700">
+                {/* Width dimension line (top) */}
+                <line x1={rx} y1={ry - 14} x2={rx + rectW} y2={ry - 14} stroke="#475569" strokeWidth="1" />
+                <line x1={rx} y1={ry - 18} x2={rx} y2={ry - 10} stroke="#475569" strokeWidth="1" />
+                <line x1={rx + rectW} y1={ry - 18} x2={rx + rectW} y2={ry - 10} stroke="#475569" strokeWidth="1" />
+                <text x={rx + rectW / 2} y={ry - 20} textAnchor="middle" className="text-[10px] font-extrabold fill-slate-700">
                   {glass.width} mm
                 </text>
 
-                <rect x="42" y="24" width="116" height="152" rx="2" fill="#e0f2fe" fillOpacity="0.75" stroke="#0284c7" strokeWidth="2" />
+                {/* Glass rectangle */}
+                <rect x={rx} y={ry} width={rectW} height={rectH} rx="2" fill="#e0f2fe" fillOpacity="0.7" stroke="#0284c7" strokeWidth="2" />
 
-                {holePositions.map((ratio, idx) => {
-                  const yPos = 34 + ratio * 130;
-                  const xPos = idx % 2 === 0 ? 54 : 146;
-                  return (
-                    <g key={idx}>
-                      <circle cx={xPos} cy={yPos} r="4.5" fill="#ffffff" stroke="#dc2626" strokeWidth="1.6" />
-                      <line x1={xPos - 7} y1={yPos} x2={xPos + 7} y2={yPos} stroke="#dc2626" strokeWidth="0.7" />
-                      <line x1={xPos} y1={yPos - 7} x2={xPos} y2={yPos + 7} stroke="#dc2626" strokeWidth="0.7" />
-                    </g>
-                  );
+                {/* Holes rendered with exact positions & callouts */}
+                {groups.map((grp, gIdx) => {
+                  if (grp.type === 'hinges') {
+                    const hx = grp.side === 'left' ? rx + 10 : rx + rectW - 10;
+                    const topY = ry + 22;
+                    const botY = ry + rectH - 22;
+                    const lblX = grp.side === 'left' ? rx + 18 : rx + rectW - 18;
+                    const anchor = grp.side === 'left' ? 'start' : 'end';
+                    return (
+                      <g key={gIdx}>
+                        {[topY - 5, topY + 5, botY - 5, botY + 5].map((cy, k) => (
+                          <g key={k}>
+                            <circle cx={hx} cy={cy} r="3.2" fill="#ffffff" stroke="#dc2626" strokeWidth="1.4" />
+                            <circle cx={hx} cy={cy} r="0.8" fill="#dc2626" />
+                          </g>
+                        ))}
+                        <text x={lblX} y={topY - 2} textAnchor={anchor} className="text-[8px] font-extrabold fill-rose-700">
+                          2× {grp.dia} (c/c {grp.ccMm})
+                        </text>
+                        <text x={lblX} y={topY + 8} textAnchor={anchor} className="text-[7.5px] font-bold fill-slate-600">
+                          {grp.topMm}↑ • {grp.edgeMm}→
+                        </text>
+                        <text x={lblX} y={botY - 2} textAnchor={anchor} className="text-[8px] font-extrabold fill-rose-700">
+                          2× {grp.dia} (c/c {grp.ccMm})
+                        </text>
+                        <text x={lblX} y={botY + 8} textAnchor={anchor} className="text-[7.5px] font-bold fill-slate-600">
+                          {grp.botMm}↓ • {grp.edgeMm}→
+                        </text>
+                      </g>
+                    );
+                  }
+
+                  if (grp.type === 'clamps') {
+                    const cx = grp.side === 'left' ? rx + 8 : rx + rectW - 8;
+                    const ys = grp.count >= 3 ? [ry + 22, ry + rectH / 2, ry + rectH - 22] : [ry + 22, ry + rectH - 22];
+                    const lblX = grp.side === 'left' ? rx + 15 : rx + rectW - 15;
+                    const anchor = grp.side === 'left' ? 'start' : 'end';
+                    return (
+                      <g key={gIdx}>
+                        {ys.map((cy, k) => (
+                          <g key={k}>
+                            <circle cx={cx} cy={cy} r="3.6" fill="#ffffff" stroke="#dc2626" strokeWidth="1.5" />
+                            <text x={lblX} y={cy + 3} textAnchor={anchor} className="text-[8px] font-extrabold fill-rose-700">
+                              {grp.dia} ({grp.edgeMm}mm)
+                            </text>
+                          </g>
+                        ))}
+                      </g>
+                    );
+                  }
+
+                  if (grp.type === 'knob') {
+                    const kx = grp.side === 'left' ? rx + 11 : rx + rectW - 11;
+                    const ky = ry + rectH * 0.52;
+                    const lblX = grp.side === 'left' ? rx + 17 : rx + rectW - 17;
+                    const anchor = grp.side === 'left' ? 'start' : 'end';
+                    return (
+                      <g key={gIdx}>
+                        <circle cx={kx} cy={ky} r="3.2" fill="#ffffff" stroke="#dc2626" strokeWidth="1.5" />
+                        <text x={lblX} y={ky - 2} textAnchor={anchor} className="text-[8px] font-extrabold fill-rose-700">
+                          {grp.dia} ranken.
+                        </text>
+                        <text x={lblX} y={ky + 7} textAnchor={anchor} className="text-[7.5px] font-bold fill-slate-600">
+                          {grp.botMm}mm↑ • {grp.edgeMm}mm
+                        </text>
+                      </g>
+                    );
+                  }
+
+                  if (grp.type === 'rollers' || grp.type === 'rail') {
+                    const yPos = ry + 11;
+                    return (
+                      <g key={gIdx}>
+                        {[rx + 12, rx + rectW - 12].map((cx, k) => (
+                          <circle key={k} cx={cx} cy={yPos} r="3.6" fill="#ffffff" stroke="#dc2626" strokeWidth="1.5" />
+                        ))}
+                        <text x={rx + rectW / 2} y={yPos + 12} textAnchor="middle" className="text-[8px] font-extrabold fill-rose-700">
+                          2× {grp.dia} ({grp.topMm}↓ • {grp.edgeMm}→)
+                        </text>
+                      </g>
+                    );
+                  }
+
+                  if (grp.type === 'connector') {
+                    const cx = grp.side === 'left' ? rx + 11 : rx + rectW - 11;
+                    const cy = ry + 12;
+                    return (
+                      <g key={gIdx}>
+                        <circle cx={cx} cy={cy} r="3.4" fill="#ffffff" stroke="#dc2626" strokeWidth="1.5" />
+                        <text x={rx + rectW / 2} y={cy + 12} textAnchor="middle" className="text-[8px] font-extrabold fill-rose-700">
+                          {grp.dia} ({grp.topMm}↓ • {grp.edgeMm}→)
+                        </text>
+                      </g>
+                    );
+                  }
+
+                  return null;
                 })}
 
-                <text x="100" y="194" textAnchor="middle" className="text-[10px] font-extrabold fill-rose-700">
-                  Skylių iš viso: {glass.holes} vnt.
+                <text x="120" y="236" textAnchor="middle" className="text-[10px] font-extrabold fill-rose-700">
+                  Skylių iš viso: {glass.holes} vnt. {Number(glass.holes) === 0 ? '(Be skylių)' : ''}
                 </text>
               </svg>
             </div>
 
-            <div className="sm:col-span-7 space-y-2 text-xs">
+            <div className="sm:col-span-6 space-y-2 text-xs">
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
-                <div className="font-bold text-slate-700 mb-1">Apdirbimas ir skylės ({glass.holes} vnt.):</div>
-                {glass.holeDetails && glass.holeDetails.length > 0 ? (
+                <div className="font-extrabold text-slate-800 mb-1.5">Skylės, diametrai ir atstumai ({glass.holes} vnt.):</div>
+                {groups.length > 0 ? (
+                  <ul className="space-y-1 text-slate-700">
+                    {groups.map((grp, idx) => (
+                      <li key={idx} className="flex items-start gap-1.5">
+                        <span className="text-rose-600 font-black">•</span>
+                        <span>{grp.label}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : glass.holeDetails && glass.holeDetails.length > 0 ? (
                   <ul className="list-disc list-inside space-y-0.5 text-slate-700">
                     {glass.holeDetails.map((d, idx) => <li key={idx}>{d}</li>)}
                   </ul>
                 ) : (
-                  <div className="text-slate-600">{glass.machining}</div>
+                  <div className="text-slate-600 font-semibold">Be skylių</div>
                 )}
               </div>
               {glass.machining && (
-                <div className="text-[11px] text-slate-500 leading-relaxed">
-                  {glass.machining}
+                <div className="bg-amber-50/60 border border-amber-200 rounded-xl p-2 text-[11px] text-slate-700 leading-relaxed">
+                  <strong className="text-amber-900">Apdirbimas:</strong> {glass.machining}
                 </div>
               )}
+              <div className="text-[10.5px] text-slate-500">
+                Grūdintas stiklas {glassThickness} mm ({glassTypeName}) • Kraštai poliruoti
+              </div>
             </div>
           </div>
         </div>
@@ -4260,6 +4490,7 @@
                         index={idx}
                         glassThickness={glassThickness}
                         glassTypeName={activeGlassTypeObj.name}
+                        flipped={flipped}
                       />
                     ))}
                   </div>
