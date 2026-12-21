@@ -1079,17 +1079,17 @@
     // 3. ILIUSTRACIJOS, 2D PLANAS IR GAMYBINIAI STIKLO BRĖŽINIAI
     // ============================================================================
     const PartImage = ({ photoKey, customPhotos, alt, className = "w-full h-full object-contain", fallback = null }) => {
-      const [imgFailed, setImgFailed] = useState(false);
+      const [extIdx, setExtIdx] = useState(0); // 0 = .png, 1 = .jpg, 2 = failed
 
       React.useEffect(() => {
-        setImgFailed(false);
+        setExtIdx(0);
       }, [photoKey, customPhotos?.[photoKey]]);
 
       if (!photoKey) return fallback;
       const customSrc = customPhotos?.[photoKey];
-      const src = customSrc || `images/${photoKey}.png`;
+      const src = customSrc || `images/${photoKey}.${extIdx === 0 ? 'png' : 'jpg'}`;
 
-      if (imgFailed && !customSrc) {
+      if (extIdx >= 2 && !customSrc) {
         return fallback;
       }
 
@@ -1098,7 +1098,7 @@
           src={src}
           alt={alt || photoKey}
           className={className}
-          onError={() => setImgFailed(true)}
+          onError={() => setExtIdx((prev) => prev + 1)}
         />
       );
     };
