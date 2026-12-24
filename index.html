@@ -5933,21 +5933,52 @@
                       </div>
 
                       {additionalCabins.length > 0 && (
-                        <div className="bg-sky-50/60 border border-sky-200 rounded-2xl p-4 space-y-2 break-inside-avoid">
-                          <h3 className="text-xs font-extrabold uppercase tracking-wider text-sky-900">
-                            Papildomos šio kliento kabinos ({additionalCabins.length})
-                          </h3>
-                          <div className="divide-y divide-sky-200/70">
-                            {additionalCabins.map((cab, idx) => (
-                              <div key={cab.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                                <div>
-                                  <strong className="text-slate-900">{idx + 1}. {cab.modelCode} – {cab.modelName} ({cab.sideLabel})</strong>
-                                  <span className="text-slate-600 ml-2">{cab.dimsLabel} • {cab.glassLabel} • {cab.colorLabel}</span>
+                        <div className="space-y-4">
+                          {additionalCabins.map((cab, idx) => {
+                            const cabModel = SHOWER_MODELS.find((m) => m.id === (cab.modelId || cab.config?.selectedModelId)) || selectedModel;
+                            const cabDims = cab.config?.dims || dims;
+                            const cabFlipped = cab.config?.flipped != null ? Boolean(cab.config.flipped) : Boolean(cab.flipped);
+                            const cabColorObj = HARDWARE_COLORS.find((c) => c.id === cab.config?.hardwareColor) || activeColorObj;
+                            return (
+                              <div key={cab.id} className="border-t border-slate-200 pt-4 space-y-3 break-inside-avoid">
+                                <h3 className="text-sm font-black text-slate-900">
+                                  Kabina #{idx + 2}: {cab.modelCode} – {cab.modelName} ({cab.sideLabel})
+                                </h3>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+                                  <div>
+                                    <TopDown2DPlan model={cabModel} dims={cabDims} flipped={cabFlipped} hardwareColorHex={cabColorObj.hex} />
+                                  </div>
+                                  <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3 text-sm">
+                                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-600">Komplektacijos santrauka</h4>
+                                    <div className="space-y-1.5 text-xs">
+                                      <div className="flex justify-between py-1 border-b border-slate-200/70">
+                                        <span className="text-slate-500">Angos matmenys:</span>
+                                        <strong className="text-slate-900">{cab.dimsLabel}</strong>
+                                      </div>
+                                      <div className="flex justify-between py-1 border-b border-slate-200/70">
+                                        <span className="text-slate-500">Grūdintas stiklas:</span>
+                                        <strong className="text-slate-900">{cab.glassLabel}</strong>
+                                      </div>
+                                      <div className="flex justify-between py-1 border-b border-slate-200/70">
+                                        <span className="text-slate-500">Furnitūros spalva:</span>
+                                        <strong className="text-slate-900">{cab.colorLabel}</strong>
+                                      </div>
+                                      {cabModel.hasThresholdOption && cab.config?.includeThreshold !== undefined && (
+                                        <div className="flex justify-between py-1 border-b border-slate-200/70">
+                                          <span className="text-slate-500">Slenkstis:</span>
+                                          <strong className="text-slate-900">{cab.config.includeThreshold ? 'Su slenksčiu PS-60AL' : 'Be slenksčio'}</strong>
+                                        </div>
+                                      )}
+                                    </div>
+                                    <div className="bg-slate-900 text-white rounded-xl p-3.5 flex items-baseline justify-between">
+                                      <span className="text-xs font-bold uppercase tracking-wide text-slate-300">Kabinos #{idx + 2} kaina</span>
+                                      <span className="text-xl font-black text-emerald-400">{Number(cab.grandTotal).toFixed(2)} €</span>
+                                    </div>
+                                  </div>
                                 </div>
-                                <strong className="text-emerald-700">{Number(cab.grandTotal).toFixed(2)} €</strong>
                               </div>
-                            ))}
-                          </div>
+                            );
+                          })}
                         </div>
                       )}
 
