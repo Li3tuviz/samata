@@ -4093,17 +4093,30 @@
                           const dispCode = isCornerSliding && hardwareColor === 'chrome' ? 'FWS90F' : meta.code;
                           const sysUrl = (isCornerSliding && meta.cornerUrlKey ? pricing.hardwareUrls?.[meta.cornerUrlKey] : null) || pricing.hardwareUrls?.[meta.urlKey] || '';
                           return (
-                            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1">
+                            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-xs font-bold text-slate-700 uppercase">Stumdoma sistema ({activeColorObj.name})</span>
                                 <span className="text-xs font-extrabold text-sky-700">{sysEur.toFixed(2)} € ({sysPln} PLN)</span>
                               </div>
-                              <div className="text-xs font-bold text-slate-900">{dispCode} — {meta.label}</div>
-                              {sysUrl && (
-                                <a href={sysUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-[11px] text-sky-600 hover:underline break-all">
-                                  {sysUrl}
-                                </a>
-                              )}
+                              <div className="flex items-center gap-3">
+                                <div className="w-24 h-20 bg-white rounded-xl border border-slate-200 p-1.5 flex items-center justify-center shrink-0">
+                                  <PartImage
+                                    photoKey={meta.priceKey}
+                                    customPhotos={customPartPhotos}
+                                    alt={dispCode}
+                                    className="max-w-full max-h-full object-contain"
+                                    fallback={<span className="text-[10px] font-bold text-slate-400">{dispCode}</span>}
+                                  />
+                                </div>
+                                <div className="min-w-0 space-y-1">
+                                  <div className="text-xs font-bold text-slate-900">{dispCode} — {meta.label}</div>
+                                  {sysUrl && (
+                                    <a href={sysUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-[11px] text-sky-600 hover:underline break-all">
+                                      {sysUrl}
+                                    </a>
+                                  )}
+                                </div>
+                              </div>
                             </div>
                           );
                         })()}
