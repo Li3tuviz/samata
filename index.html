@@ -2,7 +2,7 @@
 <html lang="lt">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Dušų Matavimas ir Sąmata — D2D Sistema</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -5512,7 +5512,14 @@
           </main>
 
           {/* TELEFONO APAČIOS JUOSTA (lg:hidden) */}
-          <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-900 text-white border-t border-slate-700 px-3 py-2.5 shadow-2xl no-print">
+          <div
+            className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-900 text-white border-t border-slate-700 pt-2.5 shadow-2xl no-print"
+            style={{
+              paddingLeft: 'max(1.5rem, env(safe-area-inset-left))',
+              paddingRight: 'max(1.5rem, env(safe-area-inset-right))',
+              paddingBottom: 'max(0.85rem, env(safe-area-inset-bottom))',
+            }}
+          >
             <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="text-[11px] font-bold text-slate-300 truncate">
