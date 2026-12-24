@@ -3278,7 +3278,7 @@
             resolvedName = `Stabilizatorius ${sCode}${isBlack ? '-RB' : (isGold && sStyle === 'sr111' ? '-BP' : '')} (${effColorObj.name})`;
           } else if (item.key === 'supportBarT') {
             unitPricePln = (hwPlnMap.stab_t_bar ?? 258) * (isBlack ? 1.12 : colorMult);
-            photoKey = 'stab_t_bar';
+            photoKey = null;
             resolvedName = `T-formos kartelė (${effColorObj.name})`;
           } else if (item.key === 'sidePanelRailConnector') {
             unitPricePln = isBlack ? (hwPlnMap.connector_ofws4q_black ?? 50) : (hwPlnMap.connector_ofws4q_chrome ?? 40) * (effHardwareColor === 'chrome' ? 1 : colorMult);
@@ -3750,7 +3750,6 @@
         { key: 'stab_sr001s_chrome', label: 'Stabilizatorius kvadratinis SR-001S Chromas' },
         { key: 'stab_sr001s_steel', label: 'Stabilizatorius kvadratinis SR-001S Šlifuotas plienas' },
         { key: 'stab_sr001s_black', label: 'Stabilizatorius kvadratinis SR-001S-RB Juoda' },
-        { key: 'stab_t_bar', label: 'Lygi T-formos kartelė (M-03)' },
         { key: 'seal_ps10m_2000', photoKey: 'seal_ps10m_2000', label: 'Magnetas PS-10M 2000mm/8mm' },
         { key: 'seal_ps10m_2500', photoKey: 'seal_ps10m_2500', label: 'Magnetas PS-10M 2500mm/8mm' },
         { key: 'seal_ps10m_3000', photoKey: 'seal_ps10m_2500', label: 'Magnetas PS-10M 3000mm/8mm' },
