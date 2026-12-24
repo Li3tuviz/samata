@@ -2873,20 +2873,29 @@
       const [pricingSearch, setPricingSearch] = useState('');
       const [pricingCategory, setPricingCategory] = useState('all');
 
+      const [teamPin, setTeamPin] = useState(() => {
+        try { return localStorage.getItem('d2d_team_pin') || ''; } catch { return ''; }
+      });
+      const [teamUser, setTeamUser] = useState(() => {
+        try { return localStorage.getItem('d2d_team_user') || ''; } catch { return ''; }
+      });
+      const isCloudUnlocked = teamPin === '5858';
+
       const supabaseClient = useMemo(() => {
-        if (!window.supabase) return null;
+        if (!window.supabase || !isCloudUnlocked) return null;
         return window.supabase.createClient(
           'https://kplmnnoifjdqrkabwlbb.supabase.co',
-          'sb_publishable_mMYwAb-ziJKWJuuw8wdobw_EC5kgW61'
+          'sb_publishable_mMYwAb-ziJKWJuuw8wdobw_EC5kgW61',
+          { global: { headers: { 'x-team-pin': teamPin } } }
         );
-      }, []);
+      }, [isCloudUnlocked, teamPin]);
 
-      const [authUser, setAuthUser] = useState(null);
       const [authModalOpen, setAuthModalOpen] = useState(false);
-      const [loginEmail, setLoginEmail] = useState('');
-      const [loginPassword, setLoginPassword] = useState('');
+      const [pinInput, setPinInput] = useState('');
+      const [nameInput, setNameInput] = useState(() => {
+        try { return localStorage.getItem('d2d_team_user') || ''; } catch { return ''; }
+      });
       const [authError, setAuthError] = useState('');
-      const [authLoading, setAuthLoading] = useState(false);
       const [cloudSyncStatus, setCloudSyncStatus] = useState('idle');
 
       const [measurementsByModel, setMeasurementsByModel] = useState(() => {
@@ -3453,12 +3462,12 @@
         try { localStorage.setItem('d2d_saved_projects_v1', JSON.stringify(nextList)); } catch {}
       };
 
-      const syncProjectsFromCloud = async (userOverride = null) => {
-        const activeUser = userOverride || authUser;
-        if (!supabaseClient || !activeUser) return;
+      const syncProjectsFromCloud = async (clientOverride = null) => {
+        const client = clientOverride || supabaseClient;
+        if (!client) return;
         setCloudSyncStatus('syncing');
         try {
-          const { data, error } = await supabaseClient
+          const { data, error } = await client
             .from('projects')
             .select('*')
             .order('updated_at', { ascending: false });
@@ -3478,28 +3487,18 @@
       };
 
       useEffect(() => {
-        if (!supabaseClient) return;
-        supabaseClient.auth.getSession().then(({ data }) => {
-          const user = data?.session?.user || null;
-          setAuthUser(user);
-          if (user) syncProjectsFromCloud(user);
-        });
-        const { data: listener } = supabaseClient.auth.onAuthStateChange((_event, session) => {
-          const user = session?.user || null;
-          setAuthUser(user);
-          if (user) syncProjectsFromCloud(user);
-        });
-        return () => listener?.subscription?.unsubscribe();
-      }, [supabaseClient]);
+        if (supabaseClient && isCloudUnlocked) {
+          syncProjectsFromCloud(supabaseClient);
+        }
+      }, [supabaseClient, isCloudUnlocked]);
 
       const upsertProjectToCloud = async (payload) => {
-        if (!supabaseClient || !authUser) return;
+        if (!supabaseClient || !isCloudUnlocked) return;
         setCloudSyncStatus('syncing');
         try {
           const { error } = await supabaseClient.from('projects').upsert({
             id: payload.id,
-            owner_id: authUser.id,
-            owner_email: authUser.email,
+            owner_email: teamUser || payload.ownerEmail || 'Komanda',
             client_name: payload.clientName || '',
             client_address: payload.clientAddress || '',
             model_id: payload.selectedModelId || '',
@@ -3516,7 +3515,7 @@
       };
 
       const deleteProjectFromCloud = async (id) => {
-        if (!supabaseClient || !authUser) return;
+        if (!supabaseClient || !isCloudUnlocked) return;
         setCloudSyncStatus('syncing');
         try {
           const { error } = await supabaseClient.from('projects').delete().eq('id', id);
@@ -3528,39 +3527,34 @@
         }
       };
 
-      const handleCloudLogin = async (e) => {
+      const handlePinUnlock = (e) => {
         e.preventDefault();
-        if (!supabaseClient) return;
         setAuthError('');
-        setAuthLoading(true);
-        try {
-          const { data, error } = await supabaseClient.auth.signInWithPassword({
-            email: loginEmail.trim(),
-            password: loginPassword,
-          });
-          if (error) throw error;
-          setAuthUser(data.user);
-          setAuthModalOpen(false);
-          setLoginPassword('');
-          await syncProjectsFromCloud(data.user);
-        } catch (err) {
-          setAuthError(err?.message || 'Nepavyko prisijungti. Patikrinkite el. paštą ir slaptažodį.');
-        } finally {
-          setAuthLoading(false);
+        if (pinInput.trim() !== '5858') {
+          setAuthError('Neteisingas PIN kodas.');
+          return;
         }
+        const cleanName = nameInput.trim();
+        try {
+          localStorage.setItem('d2d_team_pin', '5858');
+          if (cleanName) localStorage.setItem('d2d_team_user', cleanName);
+        } catch {}
+        setTeamPin('5858');
+        if (cleanName) setTeamUser(cleanName);
+        setPinInput('');
+        setAuthModalOpen(false);
       };
 
-      const handleCloudLogout = async () => {
-        if (!supabaseClient) return;
-        await supabaseClient.auth.signOut();
-        setAuthUser(null);
+      const handleCloudLogout = () => {
+        try { localStorage.removeItem('d2d_team_pin'); } catch {}
+        setTeamPin('');
         setCloudSyncStatus('idle');
       };
 
       const buildCurrentProjectPayload = (idOverride = null) => ({
         id: idOverride || activeProjectId || `proj_${Date.now()}`,
         updatedAt: new Date().toISOString(),
-        ownerEmail: authUser?.email || '',
+        ownerEmail: teamUser || '',
         selectedModelId,
         dims,
         flipped,
@@ -3672,7 +3666,7 @@
           ...proj,
           id: `proj_${Date.now()}`,
           updatedAt: new Date().toISOString(),
-          ownerEmail: authUser?.email || proj.ownerEmail || '',
+          ownerEmail: teamUser || proj.ownerEmail || '',
           clientName: proj.clientName ? `${proj.clientName} (kopija)` : 'Kopija',
         };
         persistProjects([copy, ...savedProjects]);
@@ -3956,12 +3950,12 @@
                   type="button"
                   onClick={() => setAuthModalOpen(true)}
                   className={`border px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 ${
-                    authUser
+                    isCloudUnlocked
                       ? 'bg-emerald-900/60 hover:bg-emerald-800/70 text-emerald-300 border-emerald-700'
                       : 'bg-slate-800 hover:bg-slate-700 text-sky-300 border-slate-700'
                   }`}
                 >
-                  <span>{authUser ? `☁️ ${authUser.email.split('@')[0]}` : '☁️ Prisijungti'}</span>
+                  <span>{isCloudUnlocked ? `☁️ ${teamUser || 'Debesis'}` : '🔑 PIN'}</span>
                 </button>
                 <button
                   type="button"
@@ -5518,19 +5512,27 @@
                   <div>
                     <h3 className="text-base font-black text-slate-900">📁 Mano objektai / Klientai ({savedProjects.length})</h3>
                     <p className="text-xs text-slate-500">
-                      {authUser
-                        ? `☁️ Sinchronizuojama debesyje (${authUser.email})${cloudSyncStatus === 'syncing' ? ' • Atnaujinama...' : ''}`
-                        : 'Saugojama tik šiame įrenginyje — prisijunkite prie ☁️ Debesies, kad matytumėte visuose įrenginiuose'}
+                      {isCloudUnlocked
+                        ? `☁️ Sinchronizuojama debesyje${teamUser ? ` (${teamUser})` : ''}${cloudSyncStatus === 'syncing' ? ' • Atnaujinama...' : ''}`
+                        : 'Saugojama tik šiame įrenginyje — suveskite 🔑 PIN, kad matytumėte visuose įrenginiuose'}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    {authUser && (
+                    {isCloudUnlocked ? (
                       <button
                         type="button"
                         onClick={() => syncProjectsFromCloud()}
                         className="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold hover:bg-emerald-100"
                       >
                         ↻ Sinchronizuoti
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => { setProjectsModalOpen(false); setAuthModalOpen(true); }}
+                        className="px-2.5 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-xs font-bold hover:bg-sky-100"
+                      >
+                        🔑 Įvesti PIN
                       </button>
                     )}
                     <button
@@ -5649,10 +5651,10 @@
                   </button>
                 </div>
 
-                {authUser ? (
+                {isCloudUnlocked ? (
                   <div className="p-5 space-y-4">
                     <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 text-xs text-emerald-900">
-                      <div>Prisijungta kaip: <strong>{authUser.email}</strong></div>
+                      <div>Debesies sinchronizacija <strong>įjungta</strong>{teamUser ? ` (${teamUser})` : ''}.</div>
                       <div className="mt-1 text-emerald-700">Visi išsaugoti objektai automatiškai sinchronizuojami tarp tavo ir tėčio įrenginių.</div>
                     </div>
                     <div className="flex items-center justify-between gap-2">
@@ -5668,31 +5670,31 @@
                         onClick={handleCloudLogout}
                         className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold px-4 py-2.5 rounded-xl"
                       >
-                        Atsijungti
+                        Užrakinti
                       </button>
                     </div>
                   </div>
                 ) : (
-                  <form onSubmit={handleCloudLogin} className="p-5 space-y-3.5">
+                  <form onSubmit={handlePinUnlock} className="p-5 space-y-3.5">
                     <div>
-                      <label className="block text-xs font-bold text-slate-600 mb-1">El. paštas</label>
+                      <label className="block text-xs font-bold text-slate-600 mb-1">Komandos PIN kodas</label>
                       <input
-                        type="email"
+                        type="password"
+                        inputMode="numeric"
                         required
-                        placeholder="pvz. vardas@gmail.com"
-                        value={loginEmail}
-                        onChange={(e) => setLoginEmail(e.target.value)}
-                        className="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        placeholder="••••"
+                        value={pinInput}
+                        onChange={(e) => setPinInput(e.target.value)}
+                        className="w-full text-center text-xl tracking-widest font-extrabold bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-sky-500"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-slate-600 mb-1">Slaptažodis</label>
+                      <label className="block text-xs font-bold text-slate-600 mb-1">Kas matuoja? (nebūtina, pvz. Deividas / Tėtis)</label>
                       <input
-                        type="password"
-                        required
-                        placeholder="••••••••"
-                        value={loginPassword}
-                        onChange={(e) => setLoginPassword(e.target.value)}
+                        type="text"
+                        placeholder="pvz. Deividas"
+                        value={nameInput}
+                        onChange={(e) => setNameInput(e.target.value)}
                         className="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-sky-500"
                       />
                     </div>
@@ -5703,10 +5705,9 @@
                     )}
                     <button
                       type="submit"
-                      disabled={authLoading}
-                      className="w-full bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white font-bold py-2.5 rounded-xl text-sm shadow transition"
+                      className="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 rounded-xl text-sm shadow transition"
                     >
-                      {authLoading ? 'Jungiamasi...' : 'Prisijungti'}
+                      🔓 Atrakinti sinchronizaciją
                     </button>
                   </form>
                 )}
