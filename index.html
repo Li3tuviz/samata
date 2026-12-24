@@ -2912,6 +2912,7 @@
       const [projectStatus, setProjectStatus] = useState('measured');
       const [statusFilter, setStatusFilter] = useState('all');
       const [additionalCabins, setAdditionalCabins] = useState([]);
+      const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
       const [teamPin, setTeamPin] = useState(() => {
         try { return localStorage.getItem('d2d_team_pin') || ''; } catch { return ''; }
@@ -3774,7 +3775,7 @@
         resetCurrentMeasurement();
       };
 
-      const handleLoadProject = (proj) => {
+      const handleLoadProject = (proj, targetTab = 'measure') => {
         if (!proj) return;
         setActiveProjectId(proj.id);
         setLoadedPricingSnapshot(proj.pricingSnapshot || null);
@@ -3817,6 +3818,7 @@
           });
         }
         setProjectsModalOpen(false);
+        setActiveTab(targetTab);
       };
 
       const handleDuplicateProject = (proj) => {
@@ -3834,8 +3836,191 @@
       const handleDeleteProject = (id) => {
         persistProjects(savedProjects.filter((p) => p.id !== id));
         if (activeProjectId === id) setActiveProjectId(null);
+        setConfirmDeleteId(null);
         deleteProjectFromCloud(id);
       };
+
+      const filteredProjects = savedProjects.filter((p) => {
+        if (statusFilter !== 'all' && (p.status || 'measured') !== statusFilter) return false;
+        const q = projectSearch.trim().toLowerCase();
+        if (!q) return true;
+        const mObj = SHOWER_MODELS.find((m) => m.id === p.selectedModelId);
+        return (
+          (p.clientName || '').toLowerCase().includes(q) ||
+          (p.clientAddress || '').toLowerCase().includes(q) ||
+          (mObj?.code || '').toLowerCase().includes(q) ||
+          (mObj?.name || '').toLowerCase().includes(q)
+        );
+      });
+
+      const renderProjectControls = (closeOnNew = false) => (
+        <div className="p-4 border-b border-slate-100 space-y-3 shrink-0 bg-white">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={handleSaveProject}
+              className="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3 py-2 rounded-xl transition"
+            >
+              💾 {activeProjectId ? 'Atnaujinti dabartinį' : 'Išsaugoti dabartinį'}
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveAsNewProject}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-xl transition"
+            >
+              + Išsaugoti kaip naują
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                handleNewMeasurement();
+                if (closeOnNew) setProjectsModalOpen(false);
+                setActiveTab('measure');
+              }}
+              className="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold px-3 py-2 rounded-xl transition"
+            >
+              ✨ Naujas matavimas
+            </button>
+          </div>
+          <input
+            type="text"
+            placeholder="Ieškoti pagal klientą, adresą ar modelį (pvz. Jonas, M-02...)"
+            value={projectSearch}
+            onChange={(e) => setProjectSearch(e.target.value)}
+            className="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500"
+          />
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setStatusFilter('all')}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                statusFilter === 'all' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              Visos ({savedProjects.length})
+            </button>
+            {PROJECT_STATUSES.map((st) => {
+              const cnt = savedProjects.filter((p) => (p.status || 'measured') === st.id).length;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setStatusFilter(st.id)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                    statusFilter === st.id ? 'bg-slate-900 text-white border-slate-900' : `${st.cls} hover:opacity-90`
+                  }`}
+                >
+                  {st.badge} ({cnt})
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      );
+
+      const renderProjectCards = () => (
+        <>
+          {filteredProjects.map((p) => {
+            const mObj = SHOWER_MODELS.find((m) => m.id === p.selectedModelId);
+            const isCur = p.id === activeProjectId;
+            const stObj = PROJECT_STATUSES.find((s) => s.id === (p.status || 'measured')) || PROJECT_STATUSES[0];
+            const dateStr = p.updatedAt ? new Date(p.updatedAt).toLocaleString('lt-LT', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+            return (
+              <div key={p.id} className={`p-3.5 rounded-xl border space-y-2.5 ${isCur ? 'border-sky-500 bg-sky-50/40' : 'border-slate-200 bg-white'}`}>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs font-extrabold px-2 py-0.5 rounded bg-slate-100 text-slate-700">{mObj?.code || 'D2D'}</span>
+                      <span className="font-bold text-sm text-slate-900 truncate">{p.clientName || 'Be kliento vardo'}</span>
+                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${stObj.cls}`}>{stObj.badge}</span>
+                      {Array.isArray(p.additionalCabins) && p.additionalCabins.length > 0 && (
+                        <span className="text-[10px] font-bold text-sky-700 bg-sky-50 border border-sky-200 px-1.5 py-0.5 rounded">
+                          +{p.additionalCabins.length} kab.
+                        </span>
+                      )}
+                      {isCur && <span className="text-[10px] font-bold text-sky-700 bg-sky-100 px-1.5 py-0.5 rounded">Aktyvus</span>}
+                    </div>
+                    <div className="text-xs text-slate-500 mt-1">
+                      {mObj?.name ? `${mObj.name} • ` : ''}
+                      {p.clientAddress ? `${p.clientAddress} • ` : ''}
+                      {p.dims?.widthA || ''}{p.dims?.widthB ? `×${p.dims.widthB}` : ''}×{p.dims?.height || ''} mm •{' '}
+                      <strong className="text-emerald-700">{Number(p.grandTotal || 0).toFixed(2)} €</strong>
+                      {p.ownerEmail ? ` • 👤 ${p.ownerEmail.split('@')[0]}` : ''}
+                      {dateStr ? ` • ${dateStr}` : ''}
+                    </div>
+                  </div>
+                  <select
+                    value={p.status || 'measured'}
+                    onChange={(e) => handleUpdateProjectStatus(p.id, e.target.value)}
+                    className="text-[11px] font-bold bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-slate-700 shrink-0"
+                    title="Keisti būseną"
+                  >
+                    {PROJECT_STATUSES.map((st) => (
+                      <option key={st.id} value={st.id}>{st.badge}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => handleLoadProject(p, 'measure')}
+                    className="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg"
+                  >
+                    👁️ Peržiūrėti / Papildyti
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleLoadProject(p, 'order')}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg"
+                  >
+                    📄 PDF / Brėžiniai
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDuplicateProject(p)}
+                    className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-2.5 py-1.5 rounded-lg"
+                  >
+                    📋 Dubliuoti
+                  </button>
+                  {confirmDeleteId === p.id ? (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteProject(p.id)}
+                        className="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg"
+                      >
+                        ✓ Patvirtinti šalinimą
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold px-2 py-1.5 rounded-lg"
+                      >
+                        Atšaukti
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(p.id)}
+                      className="bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold px-2.5 py-1.5 rounded-lg"
+                    >
+                      🗑️ Šalinti
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+          {filteredProjects.length === 0 && (
+            <div className="text-center text-xs text-slate-500 py-8">
+              {savedProjects.length === 0
+                ? 'Išsaugotų objektų dar nėra. Paspauskite „Išsaugoti dabartinį“.'
+                : 'Pagal pasirinktą filtrą objektų nerasta.'}
+            </div>
+          )}
+        </>
+      );
 
       const handleSitePhotoUpload = (e) => {
         const files = Array.from(e.target.files || []);
@@ -4148,6 +4333,15 @@
                   }`}
                 >
                   Užsakymo forma ir Brėžiniai
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('projects')}
+                  className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition ${
+                    activeTab === 'projects' ? 'bg-amber-500 text-slate-950 shadow' : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  📁 Objektai ({savedProjects.length})
                 </button>
                 <button
                   type="button"
@@ -5525,6 +5719,46 @@
               </div>
             )}
 
+            {activeTab === 'projects' && (
+              <div className="max-w-4xl mx-auto">
+                <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                  <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
+                    <div>
+                      <h2 className="text-lg font-black text-slate-900">📁 Išsaugoti užsakymai / Objektai ({savedProjects.length})</h2>
+                      <p className="text-xs text-slate-500">
+                        {isCloudUnlocked
+                          ? `☁️ Sinchronizuojama debesyje${teamUser ? ` (${teamUser})` : ''}${cloudSyncStatus === 'syncing' ? ' • Atnaujinama...' : ''}`
+                          : 'Saugojama tik šiame įrenginyje — suveskite 🔑 PIN, kad matytumėte visuose įrenginiuose'}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {isCloudUnlocked ? (
+                        <button
+                          type="button"
+                          onClick={() => syncProjectsFromCloud()}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold hover:bg-emerald-100"
+                        >
+                          ↻ Sinchronizuoti
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setAuthModalOpen(true)}
+                          className="px-3 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-xs font-bold hover:bg-sky-100"
+                        >
+                          🔑 Įvesti PIN
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  {renderProjectControls(false)}
+                  <div className="p-4 space-y-2.5">
+                    {renderProjectCards()}
+                  </div>
+                </section>
+              </div>
+            )}
+
             {activeTab === 'pricing' && (
               /* KAINYNO IR NUSTATYMŲ SKIRTUKAS */
               <div className="max-w-4xl mx-auto space-y-6">
@@ -5822,9 +6056,9 @@
 
           {/* MANO OBJEKTAI / KLIENTAI MODALAS */}
           {projectsModalOpen && (
-            <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 no-print">
-              <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden">
-                <div className="p-4 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50">
+            <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 no-print">
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full h-[88vh] sm:h-[85vh] flex flex-col overflow-hidden">
+                <div className="p-4 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50 shrink-0">
                   <div>
                     <h3 className="text-base font-black text-slate-900">📁 Mano objektai / Klientai ({savedProjects.length})</h3>
                     <p className="text-xs text-slate-500">
@@ -5861,133 +6095,10 @@
                   </div>
                 </div>
 
-                <div className="p-4 border-b border-slate-100 space-y-3">
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={handleSaveProject}
-                      className="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3 py-2 rounded-xl transition"
-                    >
-                      💾 {activeProjectId ? 'Atnaujinti dabartinį' : 'Išsaugoti dabartinį'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleSaveAsNewProject}
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-xl transition"
-                    >
-                      + Išsaugoti kaip naują
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { handleNewMeasurement(); setProjectsModalOpen(false); }}
-                      className="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold px-3 py-2 rounded-xl transition"
-                    >
-                      ✨ Naujas matavimas
-                    </button>
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="Ieškoti pagal klientą, adresą ar modelį (pvz. Jonas, M-02...)"
-                    value={projectSearch}
-                    onChange={(e) => setProjectSearch(e.target.value)}
-                    className="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                  />
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setStatusFilter('all')}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
-                        statusFilter === 'all' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                      }`}
-                    >
-                      Visos ({savedProjects.length})
-                    </button>
-                    {PROJECT_STATUSES.map((st) => {
-                      const cnt = savedProjects.filter((p) => (p.status || 'measured') === st.id).length;
-                      return (
-                        <button
-                          key={st.id}
-                          type="button"
-                          onClick={() => setStatusFilter(st.id)}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
-                            statusFilter === st.id ? 'bg-slate-900 text-white border-slate-900' : `${st.cls} hover:opacity-90`
-                          }`}
-                        >
-                          {st.badge} ({cnt})
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                {renderProjectControls(true)}
 
-                <div className="p-4 overflow-y-auto space-y-2.5 flex-1">
-                  {savedProjects
-                    .filter((p) => {
-                      if (statusFilter !== 'all' && (p.status || 'measured') !== statusFilter) return false;
-                      const q = projectSearch.trim().toLowerCase();
-                      if (!q) return true;
-                      const mObj = SHOWER_MODELS.find((m) => m.id === p.selectedModelId);
-                      return (
-                        (p.clientName || '').toLowerCase().includes(q) ||
-                        (p.clientAddress || '').toLowerCase().includes(q) ||
-                        (mObj?.code || '').toLowerCase().includes(q) ||
-                        (mObj?.name || '').toLowerCase().includes(q)
-                      );
-                    })
-                    .map((p) => {
-                      const mObj = SHOWER_MODELS.find((m) => m.id === p.selectedModelId);
-                      const isCur = p.id === activeProjectId;
-                      const stObj = PROJECT_STATUSES.find((s) => s.id === (p.status || 'measured')) || PROJECT_STATUSES[0];
-                      return (
-                        <div key={p.id} className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 ${isCur ? 'border-sky-500 bg-sky-50/40' : 'border-slate-200 bg-white'}`}>
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-xs font-extrabold px-2 py-0.5 rounded bg-slate-100 text-slate-700">{mObj?.code || 'D2D'}</span>
-                              <span className="font-bold text-sm text-slate-900 truncate">{p.clientName || 'Be kliento vardo'}</span>
-                              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${stObj.cls}`}>{stObj.badge}</span>
-                              {Array.isArray(p.additionalCabins) && p.additionalCabins.length > 0 && (
-                                <span className="text-[10px] font-bold text-sky-700 bg-sky-50 border border-sky-200 px-1.5 py-0.5 rounded">
-                                  +{p.additionalCabins.length} kab.
-                                </span>
-                              )}
-                              {isCur && <span className="text-[10px] font-bold text-sky-700 bg-sky-100 px-1.5 py-0.5 rounded">Aktyvus</span>}
-                            </div>
-                            <div className="text-xs text-slate-500 mt-0.5">
-                              {p.clientAddress ? `${p.clientAddress} • ` : ''}
-                              {p.dims?.widthA || ''}×{p.dims?.height || ''} mm •{' '}
-                              <strong className="text-emerald-700">{Number(p.grandTotal || 0).toFixed(2)} €</strong>
-                              {p.ownerEmail ? ` • 👤 ${p.ownerEmail.split('@')[0]}` : ''}
-                            </div>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <select
-                              value={p.status || 'measured'}
-                              onChange={(e) => handleUpdateProjectStatus(p.id, e.target.value)}
-                              className="text-[11px] font-bold bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-slate-700"
-                              title="Keisti būseną"
-                            >
-                              {PROJECT_STATUSES.map((st) => (
-                                <option key={st.id} value={st.id}>{st.badge}</option>
-                              ))}
-                            </select>
-                            <button type="button" onClick={() => handleLoadProject(p)} className="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg">
-                              Atidaryti
-                            </button>
-                            <button type="button" onClick={() => handleDuplicateProject(p)} className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-2.5 py-1.5 rounded-lg">
-                              Dubliuoti
-                            </button>
-                            <button type="button" onClick={() => handleDeleteProject(p.id)} className="bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold px-2.5 py-1.5 rounded-lg">
-                              Šalinti
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  {savedProjects.length === 0 && (
-                    <div className="text-center text-xs text-slate-500 py-8">
-                      Išsaugotų objektų dar nėra. Paspauskite „Išsaugoti dabartinį“.
-                    </div>
-                  )}
+                <div className="p-4 overflow-y-auto space-y-2.5 flex-1 min-h-0">
+                  {renderProjectCards()}
                 </div>
               </div>
             </div>
