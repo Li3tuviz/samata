@@ -1080,8 +1080,18 @@
     // ============================================================================
     // 3. ILIUSTRACIJOS, 2D PLANAS IR GAMYBINIAI STIKLO BRĖŽINIAI
     // ============================================================================
+    const JPG_FIRST_PHOTO_KEYS = new Set([
+      'clamp_gc180b1_chrome', 'clamp_gc90b1ad_gold', 'clamp_gc90b1_steel',
+      'connector_ofws4q_black', 'connector_ofws4q_chrome', 'connector_ofws4_chrome',
+      'knob_sk39_gold', 'knob_sk39_steel',
+      'profile_sfl101a_10mm_3000', 'profile_sfl101a_6mm_2200', 'profile_sfl101a_rb_10mm_3000', 'profile_sfl101a_rb_6mm_2200',
+      'seal_ips10m_6mm', 'seal_ips11_6mm', 'seal_ips16_6mm', 'seal_ips18', 'seal_ips18_6mm', 'seal_ips40m', 'seal_ps18c', 'seal_ps40m',
+      'slidingSystem_black', 'slidingSystem_chrome', 'slidingSystem_gold', 'slidingSystem_graphite', 'slidingSystem_steel',
+      'stab_sr001s_steel', 'stab_sr111_steel', 'threshold_ps60al_gold',
+    ]);
+
     const PartImage = ({ photoKey, customPhotos, alt, className = "w-full h-full object-contain", fallback = null }) => {
-      const [extIdx, setExtIdx] = useState(0); // 0 = .png, 1 = .jpg, 2 = failed
+      const [extIdx, setExtIdx] = useState(0); // 0 = primary ext, 1 = fallback ext, 2 = failed
 
       React.useEffect(() => {
         setExtIdx(0);
@@ -1089,7 +1099,9 @@
 
       if (!photoKey) return fallback;
       const customSrc = customPhotos?.[photoKey];
-      const src = customSrc || `images/${photoKey}.${extIdx === 0 ? 'png' : 'jpg'}`;
+      const preferJpg = JPG_FIRST_PHOTO_KEYS.has(photoKey);
+      const ext = extIdx === 0 ? (preferJpg ? 'jpg' : 'png') : (preferJpg ? 'png' : 'jpg');
+      const src = customSrc || `images/${photoKey}.${ext}`;
 
       if (extIdx >= 2 && !customSrc) {
         return fallback;
@@ -1826,7 +1838,7 @@
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2 mb-3">
             <div>
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-sky-700">
-                Stiklas #{index + 1}
+                Stiklas #{typeof index === 'number' ? index + 1 : (Number(String(index).split('_').pop()) + 1)}
               </span>
               <h4 className="text-sm font-extrabold text-slate-900">{glass.name}</h4>
             </div>
@@ -2902,7 +2914,11 @@
       const [clientAddress, setClientAddress] = useState('');
       const [clientNotes, setClientNotes] = useState('');
       const [depositAmount, setDepositAmount] = useState('');
+      const [priceAdjustment, setPriceAdjustment] = useState('');
       const [installDate, setInstallDate] = useState('');
+      const [sellerPhone, setSellerPhone] = useState(() => {
+        try { return localStorage.getItem('d2d_seller_phone') || ''; } catch { return ''; }
+      });
       const [saveFeedback, setSaveFeedback] = useState(false);
       const [copied, setCopied] = useState(false);
       const [supplierCopied, setSupplierCopied] = useState(false);
@@ -3665,7 +3681,9 @@
       };
 
       const additionalCabinsTotal = additionalCabins.reduce((sum, c) => sum + Number(c.grandTotal || 0), 0);
-      const combinedGrandTotal = calculation.grandTotal + additionalCabinsTotal;
+      const priceAdjustmentNum = parseFloat(priceAdjustment) || 0;
+      const adjustedActiveTotal = Math.max(0, calculation.grandTotal + priceAdjustmentNum);
+      const combinedGrandTotal = adjustedActiveTotal + additionalCabinsTotal;
       const depositNum = Math.max(0, parseFloat(depositAmount) || 0);
       const remainingBalance = Math.max(0, combinedGrandTotal - depositNum);
 
@@ -3677,6 +3695,9 @@
           modelCode: selectedModel.code,
           modelName: selectedModel.name,
           sideLabel: flipped ? 'Dešinė R' : 'Kairė L',
+          flipped,
+          glassThickness,
+          glassTypeName: activeGlassTypeObj?.name || '',
           dimsLabel,
           glassLabel: `${glassThickness} mm (${activeGlassTypeObj?.name || ''})`,
           colorLabel: activeColorObj.name,
@@ -3686,6 +3707,7 @@
           hardwareCost: Number(calculation.hardwareCost.toFixed(2)),
           hardwareCostPln: Number(calculation.hardwareCostPln.toFixed(2)),
           workCost: Number(calculation.workCost.toFixed(2)),
+          measurement: { ...currentMeasurement },
           hardwareDetailed: calculation.hardwareDetailed.map((h) => ({
             name: h.name,
             qty: Number(h.qty || 0),
@@ -3698,6 +3720,8 @@
             height: g.height,
             sqm: Number(g.sqm.toFixed(2)),
             holes: Number(g.holes || 0),
+            holeDetails: Array.isArray(g.holeDetails) ? g.holeDetails : [],
+            machining: g.machining || '',
           })),
           config: {
             selectedModelId,
@@ -3818,6 +3842,7 @@
         clientAddress,
         clientNotes,
         depositAmount: depositNum > 0 ? depositNum : '',
+        priceAdjustment: priceAdjustmentNum !== 0 ? priceAdjustmentNum : '',
         installDate,
         measurement: currentMeasurement,
         sitePhotos,
@@ -3875,6 +3900,7 @@
         setClientAddress('');
         setClientNotes('');
         setDepositAmount('');
+        setPriceAdjustment('');
         setInstallDate('');
         setSitePhotos([]);
         setCustomGlassOverrides({});
@@ -3919,6 +3945,7 @@
         setClientAddress(proj.clientAddress || '');
         setClientNotes(proj.clientNotes || '');
         setDepositAmount(proj.depositAmount != null && proj.depositAmount !== '' ? String(proj.depositAmount) : '');
+        setPriceAdjustment(proj.priceAdjustment != null && proj.priceAdjustment !== '' ? String(proj.priceAdjustment) : '');
         setInstallDate(proj.installDate || '');
         setSitePhotos(Array.isArray(proj.sitePhotos) ? proj.sitePhotos : []);
         if (proj.measurement && proj.selectedModelId) {
@@ -4241,7 +4268,8 @@
           `• Matmenys: ${dims.widthA || ''}${dims.widthB ? ` × ${dims.widthB}` : ''} × ${dims.height || ''} mm`,
           `• Stiklas: ${glassThickness} mm (${activeGlassTypeObj?.name})`,
           `• Furnitūra: ${activeColorObj.name}`,
-          `• Kaina su darbais: ${calculation.grandTotal.toFixed(2)} €`,
+          `• Kaina su darbais: ${adjustedActiveTotal.toFixed(2)} €`,
+          priceAdjustmentNum !== 0 ? `• Korekcija / nuolaida: ${priceAdjustmentNum > 0 ? '+' : ''}${priceAdjustmentNum.toFixed(2)} €` : null,
           ...extraLines,
           depositNum > 0 ? `• Avansas: ${depositNum.toFixed(2)} € (likutis po montavimo: ${remainingBalance.toFixed(2)} €)` : null,
           installDate ? `• Planuojama montavimo data: ${installDate}` : null,
@@ -4277,6 +4305,7 @@
           ...calculation.hardwareDetailed.map((h) => `• ${h.name} × ${h.qty} vnt. — ${h.lineTotal.toFixed(2)} €`),
           `----------------------------------------`,
           `Darbų kaina: ${calculation.workCost.toFixed(2)} €`,
+          priceAdjustmentNum !== 0 ? `Korekcija / nuolaida: ${priceAdjustmentNum > 0 ? '+' : ''}${priceAdjustmentNum.toFixed(2)} €` : null,
           pricing.includeVat ? `PVM (21%): ${calculation.vatAmount.toFixed(2)} €` : null,
           ...extraLines,
           `GALUTINĖ SUMA: ${combinedGrandTotal.toFixed(2)} €`,
@@ -4482,10 +4511,11 @@
                 </button>
                 <button
                   type="button"
-                  onClick={() => setProjectsModalOpen(true)}
+                  onClick={() => { handleNewMeasurement(); setActiveTab('measure'); }}
                   className="bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5"
+                  title="Pradėti naują matavimą"
                 >
-                  <span>📁 Objektai ({savedProjects.length})</span>
+                  <span>✨ Naujas</span>
                 </button>
                 <div className="flex flex-wrap items-center bg-slate-800 p-1 rounded-xl border border-slate-700 gap-1">
                 <button
@@ -5509,11 +5539,17 @@
                             <span>{calculation.vatAmount.toFixed(2)} €</span>
                           </div>
                         )}
+                        {priceAdjustmentNum !== 0 && (
+                          <div className="flex justify-between text-xs text-sky-300 font-bold">
+                            <span>Korekcija / Nuolaida:</span>
+                            <span>{priceAdjustmentNum > 0 ? '+' : ''}{priceAdjustmentNum.toFixed(2)} €</span>
+                          </div>
+                        )}
                         <div className="border-t border-slate-700 pt-2.5 mt-2 flex items-baseline justify-between">
                           <span className="text-sm font-bold uppercase tracking-wide text-slate-200">
                             {additionalCabins.length > 0 ? 'Šios kabinos suma' : 'Galutinė suma klientui'}
                           </span>
-                          <span className="text-2xl font-black text-emerald-400">{calculation.grandTotal.toFixed(2)} €</span>
+                          <span className="text-2xl font-black text-emerald-400">{adjustedActiveTotal.toFixed(2)} €</span>
                         </div>
                         {additionalCabins.length > 0 && (
                           <div className="border-t border-slate-700 pt-2 mt-2 flex items-baseline justify-between">
@@ -5622,9 +5658,10 @@
                           </div>
                         </div>
                         <input type="text" placeholder="Objekto adresas" value={clientAddress} onChange={(e) => setClientAddress(e.target.value)} className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5" />
-                        <div className="grid grid-cols-2 gap-2.5">
-                          <input type="number" min="0" step="10" placeholder="Avansas (€)" value={depositAmount} onChange={(e) => setDepositAmount(e.target.value)} className="text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5" />
-                          <input type="date" title="Planuojama montavimo data" value={installDate} onChange={(e) => setInstallDate(e.target.value)} className="text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-700" />
+                        <div className="grid grid-cols-3 gap-2">
+                          <input type="number" step="5" placeholder="Korekcija (€)" title="Nuolaida (pvz. -50) arba priemoka (+50)" value={priceAdjustment} onChange={(e) => setPriceAdjustment(e.target.value)} className="text-sm bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2.5" />
+                          <input type="number" min="0" step="10" placeholder="Avansas (€)" value={depositAmount} onChange={(e) => setDepositAmount(e.target.value)} className="text-sm bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2.5" />
+                          <input type="date" title="Planuojama montavimo data" value={installDate} onChange={(e) => setInstallDate(e.target.value)} className="text-sm bg-slate-50 border border-slate-200 rounded-xl px-2 py-2.5 text-slate-700" />
                         </div>
                         <input type="text" placeholder="Pastabos" value={clientNotes} onChange={(e) => setClientNotes(e.target.value)} className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5" />
 
@@ -5755,6 +5792,10 @@
 
                   {orderPdfMode === 'client' ? (
                     <div className="space-y-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-600">
+                        <span>Pasiūlymo data: <strong className="text-slate-900">{new Date().toLocaleDateString('lt-LT')}</strong> • Galioja: <strong className="text-slate-900">14 d.</strong></span>
+                        <span>Paruošė: <strong className="text-slate-900">{teamUser || 'D2D Dušo kabinos'}</strong>{sellerPhone ? ` • Tel. ${sellerPhone}` : ''}</span>
+                      </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
                         <div className="break-inside-avoid">
                           <TopDown2DPlan model={selectedModel} dims={dims} flipped={flipped} hardwareColorHex={activeColorObj.hex} />
@@ -5801,11 +5842,17 @@
                             )}
                           </div>
                           <div className="bg-slate-900 text-white rounded-xl p-4 space-y-1.5 mt-2">
+                            {priceAdjustmentNum !== 0 && (
+                              <div className="flex justify-between text-xs text-sky-300 font-bold">
+                                <span>Korekcija / Nuolaida:</span>
+                                <span>{priceAdjustmentNum > 0 ? '+' : ''}{priceAdjustmentNum.toFixed(2)} €</span>
+                              </div>
+                            )}
                             <div className="flex items-baseline justify-between">
                               <span className="text-xs font-bold uppercase tracking-wide text-slate-300">
                                 {additionalCabins.length > 0 ? 'Šios kabinos kaina' : `Galutinė kaina ${pricing.includeVat ? '(su PVM)' : ''}`}
                               </span>
-                              <span className="text-2xl font-black text-emerald-400">{calculation.grandTotal.toFixed(2)} €</span>
+                              <span className="text-2xl font-black text-emerald-400">{adjustedActiveTotal.toFixed(2)} €</span>
                             </div>
                             {additionalCabins.length > 0 && (
                               <div className="border-t border-slate-700 pt-1.5 flex items-baseline justify-between">
@@ -5947,25 +5994,38 @@
                     </div>
 
                     {additionalCabins.length > 0 && (
-                      <div className="border-t border-slate-200 pt-4 space-y-2 break-inside-avoid">
-                        <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                          Kitos šio užsakymo kabinos ({additionalCabins.length})
+                      <div className="border-t border-slate-200 pt-4 space-y-4">
+                        <h4 className="text-sm font-extrabold uppercase tracking-wider text-slate-800">
+                          Papildomų kabinų brėžiniai į gamybą ({additionalCabins.length})
                         </h4>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          {additionalCabins.map((cab, idx) => (
-                            <div key={cab.id} className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1">
-                              <div className="font-extrabold text-slate-900">
-                                {idx + 1}. {cab.modelCode} – {cab.modelName} ({cab.sideLabel})
+                        {additionalCabins.map((cab, idx) => (
+                          <div key={cab.id} className="space-y-3 border border-slate-200 rounded-2xl p-4 bg-slate-50/50 break-inside-avoid">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+                              <div className="text-sm font-black text-slate-900">
+                                Kabina #{idx + 2}: {cab.modelCode} – {cab.modelName} ({cab.sideLabel})
                               </div>
-                              <div className="text-slate-600">{cab.dimsLabel} • {cab.glassLabel} • {cab.colorLabel}</div>
-                              {Array.isArray(cab.glasses) && cab.glasses.length > 0 && (
-                                <div className="text-[11px] text-slate-500">
-                                  Stiklai: {cab.glasses.map((g) => `${g.name} ${g.height}×${g.width}`).join(', ')}
-                                </div>
-                              )}
+                              <div className="text-xs font-semibold text-slate-600">
+                                {cab.dimsLabel} • {cab.glassLabel} • {cab.colorLabel}
+                              </div>
                             </div>
-                          ))}
-                        </div>
+                            {Array.isArray(cab.glasses) && cab.glasses.length > 0 && (
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                {cab.glasses.map((g, gIdx) => (
+                                  <GlassTechnicalDrawingCard
+                                    key={gIdx}
+                                    glass={g}
+                                    index={`extra_${idx}_${gIdx}`}
+                                    glassThickness={cab.glassThickness || glassThickness}
+                                    glassTypeName={cab.glassTypeName || activeGlassTypeObj.name}
+                                    flipped={Boolean(cab.flipped)}
+                                    measurement={cab.measurement || null}
+                                    model={{ code: cab.modelCode, name: cab.modelName }}
+                                  />
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ))}
                       </div>
                     )}
                   </section>
@@ -6026,6 +6086,20 @@
                       ? '☁️ Kainynas sinchronizuojamas debesyje — visi pakeitimai automatiškai matomi kituose įrenginiuose.'
                       : '💾 Kainynas saugomas tik šiame įrenginyje — suveskite 🔑 PIN, kad kainos sinchronizuotųsi su komanda.'}
                   </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-slate-600">Mano tel. PDF pasiūlymams:</span>
+                    <input
+                      type="tel"
+                      placeholder="+3706..."
+                      value={sellerPhone}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        setSellerPhone(v);
+                        try { localStorage.setItem('d2d_seller_phone', v); } catch {}
+                      }}
+                      className="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-900 w-36"
+                    />
+                  </div>
                 </div>
                 <section className="bg-white rounded-2xl border-2 border-emerald-200 p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
                   <div>
