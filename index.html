@@ -11,6 +11,7 @@
   <script crossorigin="anonymous" src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin="anonymous" src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <script crossorigin="anonymous" src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body { font-family: 'Inter', sans-serif; }
     @media print {
@@ -2872,6 +2873,22 @@
       const [pricingSearch, setPricingSearch] = useState('');
       const [pricingCategory, setPricingCategory] = useState('all');
 
+      const supabaseClient = useMemo(() => {
+        if (!window.supabase) return null;
+        return window.supabase.createClient(
+          'https://kplmnnoifjdqrkabwlbb.supabase.co',
+          'sb_publishable_mMYwAb-ziJKWJuuw8wdobw_EC5kgW61'
+        );
+      }, []);
+
+      const [authUser, setAuthUser] = useState(null);
+      const [authModalOpen, setAuthModalOpen] = useState(false);
+      const [loginEmail, setLoginEmail] = useState('');
+      const [loginPassword, setLoginPassword] = useState('');
+      const [authError, setAuthError] = useState('');
+      const [authLoading, setAuthLoading] = useState(false);
+      const [cloudSyncStatus, setCloudSyncStatus] = useState('idle');
+
       const [measurementsByModel, setMeasurementsByModel] = useState(() => {
         try {
           const saved = localStorage.getItem('d2d_cabin_measurements_v1');
@@ -3436,9 +3453,114 @@
         try { localStorage.setItem('d2d_saved_projects_v1', JSON.stringify(nextList)); } catch {}
       };
 
+      const syncProjectsFromCloud = async (userOverride = null) => {
+        const activeUser = userOverride || authUser;
+        if (!supabaseClient || !activeUser) return;
+        setCloudSyncStatus('syncing');
+        try {
+          const { data, error } = await supabaseClient
+            .from('projects')
+            .select('*')
+            .order('updated_at', { ascending: false });
+          if (error) throw error;
+          const cloudList = (data || []).map((row) => ({
+            ...(row.data || {}),
+            id: row.id,
+            updatedAt: row.updated_at || row.data?.updatedAt,
+            ownerEmail: row.owner_email || row.data?.ownerEmail || '',
+          }));
+          persistProjects(cloudList);
+          setCloudSyncStatus('synced');
+        } catch (err) {
+          console.error('Cloud sync error:', err);
+          setCloudSyncStatus('error');
+        }
+      };
+
+      useEffect(() => {
+        if (!supabaseClient) return;
+        supabaseClient.auth.getSession().then(({ data }) => {
+          const user = data?.session?.user || null;
+          setAuthUser(user);
+          if (user) syncProjectsFromCloud(user);
+        });
+        const { data: listener } = supabaseClient.auth.onAuthStateChange((_event, session) => {
+          const user = session?.user || null;
+          setAuthUser(user);
+          if (user) syncProjectsFromCloud(user);
+        });
+        return () => listener?.subscription?.unsubscribe();
+      }, [supabaseClient]);
+
+      const upsertProjectToCloud = async (payload) => {
+        if (!supabaseClient || !authUser) return;
+        setCloudSyncStatus('syncing');
+        try {
+          const { error } = await supabaseClient.from('projects').upsert({
+            id: payload.id,
+            owner_id: authUser.id,
+            owner_email: authUser.email,
+            client_name: payload.clientName || '',
+            client_address: payload.clientAddress || '',
+            model_id: payload.selectedModelId || '',
+            grand_total: Number(payload.grandTotal || 0),
+            data: payload,
+            updated_at: payload.updatedAt,
+          });
+          if (error) throw error;
+          setCloudSyncStatus('synced');
+        } catch (err) {
+          console.error('Cloud upsert error:', err);
+          setCloudSyncStatus('error');
+        }
+      };
+
+      const deleteProjectFromCloud = async (id) => {
+        if (!supabaseClient || !authUser) return;
+        setCloudSyncStatus('syncing');
+        try {
+          const { error } = await supabaseClient.from('projects').delete().eq('id', id);
+          if (error) throw error;
+          setCloudSyncStatus('synced');
+        } catch (err) {
+          console.error('Cloud delete error:', err);
+          setCloudSyncStatus('error');
+        }
+      };
+
+      const handleCloudLogin = async (e) => {
+        e.preventDefault();
+        if (!supabaseClient) return;
+        setAuthError('');
+        setAuthLoading(true);
+        try {
+          const { data, error } = await supabaseClient.auth.signInWithPassword({
+            email: loginEmail.trim(),
+            password: loginPassword,
+          });
+          if (error) throw error;
+          setAuthUser(data.user);
+          setAuthModalOpen(false);
+          setLoginPassword('');
+          await syncProjectsFromCloud(data.user);
+        } catch (err) {
+          setAuthError(err?.message || 'Nepavyko prisijungti. Patikrinkite el. paštą ir slaptažodį.');
+        } finally {
+          setAuthLoading(false);
+        }
+      };
+
+      const handleCloudLogout = async () => {
+        if (!supabaseClient) return;
+        await supabaseClient.auth.signOut();
+        setAuthUser(null);
+        setCloudSyncStatus('idle');
+      };
+
       const buildCurrentProjectPayload = (idOverride = null) => ({
         id: idOverride || activeProjectId || `proj_${Date.now()}`,
         updatedAt: new Date().toISOString(),
+        ownerEmail: authUser?.email || '',
         selectedModelId,
         dims,
         flipped,
@@ -3480,6 +3602,7 @@
           : [payload, ...savedProjects];
         persistProjects(nextList);
         setActiveProjectId(payload.id);
+        upsertProjectToCloud(payload);
       };
 
       const handleSaveAsNewProject = () => {
@@ -3487,6 +3610,7 @@
         const payload = buildCurrentProjectPayload(newId);
         persistProjects([payload, ...savedProjects]);
         setActiveProjectId(newId);
+        upsertProjectToCloud(payload);
       };
 
       const handleNewMeasurement = () => {
@@ -3548,14 +3672,17 @@
           ...proj,
           id: `proj_${Date.now()}`,
           updatedAt: new Date().toISOString(),
+          ownerEmail: authUser?.email || proj.ownerEmail || '',
           clientName: proj.clientName ? `${proj.clientName} (kopija)` : 'Kopija',
         };
         persistProjects([copy, ...savedProjects]);
+        upsertProjectToCloud(copy);
       };
 
       const handleDeleteProject = (id) => {
         persistProjects(savedProjects.filter((p) => p.id !== id));
         if (activeProjectId === id) setActiveProjectId(null);
+        deleteProjectFromCloud(id);
       };
 
       const handleSitePhotoUpload = (e) => {
@@ -3825,6 +3952,17 @@
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAuthModalOpen(true)}
+                  className={`border px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 ${
+                    authUser
+                      ? 'bg-emerald-900/60 hover:bg-emerald-800/70 text-emerald-300 border-emerald-700'
+                      : 'bg-slate-800 hover:bg-slate-700 text-sky-300 border-slate-700'
+                  }`}
+                >
+                  <span>{authUser ? `☁️ ${authUser.email.split('@')[0]}` : '☁️ Prisijungti'}</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setProjectsModalOpen(true)}
@@ -5379,15 +5517,30 @@
                 <div className="p-4 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50">
                   <div>
                     <h3 className="text-base font-black text-slate-900">📁 Mano objektai / Klientai ({savedProjects.length})</h3>
-                    <p className="text-xs text-slate-500">Išsaugomi šiame įrenginyje (localStorage)</p>
+                    <p className="text-xs text-slate-500">
+                      {authUser
+                        ? `☁️ Sinchronizuojama debesyje (${authUser.email})${cloudSyncStatus === 'syncing' ? ' • Atnaujinama...' : ''}`
+                        : 'Saugojama tik šiame įrenginyje — prisijunkite prie ☁️ Debesies, kad matytumėte visuose įrenginiuose'}
+                    </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setProjectsModalOpen(false)}
-                    className="w-8 h-8 rounded-lg bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-100"
-                  >
-                    ×
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    {authUser && (
+                      <button
+                        type="button"
+                        onClick={() => syncProjectsFromCloud()}
+                        className="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold hover:bg-emerald-100"
+                      >
+                        ↻ Sinchronizuoti
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setProjectsModalOpen(false)}
+                      className="w-8 h-8 rounded-lg bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-100"
+                    >
+                      ×
+                    </button>
+                  </div>
                 </div>
 
                 <div className="p-4 border-b border-slate-100 space-y-3">
@@ -5451,6 +5604,7 @@
                               {p.clientAddress ? `${p.clientAddress} • ` : ''}
                               {p.dims?.widthA || ''}×{p.dims?.height || ''} mm •{' '}
                               <strong className="text-emerald-700">{Number(p.grandTotal || 0).toFixed(2)} €</strong>
+                              {p.ownerEmail ? ` • 👤 ${p.ownerEmail.split('@')[0]}` : ''}
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5">
@@ -5473,6 +5627,89 @@
                     </div>
                   )}
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* DEBESIES PRISIJUNGIMO MODALAS (SUPABASE AUTH) */}
+          {authModalOpen && (
+            <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden">
+                <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                  <div>
+                    <h3 className="text-base font-black text-slate-900">☁️ Prisijungimas prie debesies</h3>
+                    <p className="text-xs text-slate-500">Bendri objektai tarp telefono ir kompiuterio</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAuthModalOpen(false)}
+                    className="w-8 h-8 rounded-lg bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-100"
+                  >
+                    ×
+                  </button>
+                </div>
+
+                {authUser ? (
+                  <div className="p-5 space-y-4">
+                    <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 text-xs text-emerald-900">
+                      <div>Prisijungta kaip: <strong>{authUser.email}</strong></div>
+                      <div className="mt-1 text-emerald-700">Visi išsaugoti objektai automatiškai sinchronizuojami tarp tavo ir tėčio įrenginių.</div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => syncProjectsFromCloud()}
+                        className="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl"
+                      >
+                        ↻ Atnaujinti dabar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCloudLogout}
+                        className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold px-4 py-2.5 rounded-xl"
+                      >
+                        Atsijungti
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <form onSubmit={handleCloudLogin} className="p-5 space-y-3.5">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-600 mb-1">El. paštas</label>
+                      <input
+                        type="email"
+                        required
+                        placeholder="pvz. vardas@gmail.com"
+                        value={loginEmail}
+                        onChange={(e) => setLoginEmail(e.target.value)}
+                        className="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-600 mb-1">Slaptažodis</label>
+                      <input
+                        type="password"
+                        required
+                        placeholder="••••••••"
+                        value={loginPassword}
+                        onChange={(e) => setLoginPassword(e.target.value)}
+                        className="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      />
+                    </div>
+                    {authError && (
+                      <div className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-2.5">
+                        {authError}
+                      </div>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={authLoading}
+                      className="w-full bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white font-bold py-2.5 rounded-xl text-sm shadow transition"
+                    >
+                      {authLoading ? 'Jungiamasi...' : 'Prisijungti'}
+                    </button>
+                  </form>
+                )}
               </div>
             </div>
           )}
