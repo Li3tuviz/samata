@@ -2994,6 +2994,12 @@
       const plnToEur = (plnVal) => (Number(plnVal) || 0) / plnRate;
       const hwPlnMap = pricing.hardwarePricesPln || DEFAULT_PRICING.hardwarePricesPln;
 
+      const [loadedPricingSnapshot, setLoadedPricingSnapshot] = useState(null);
+      const activePricing = loadedPricingSnapshot?.pricing || pricing;
+      const activePlnRate = Number(loadedPricingSnapshot?.plnRate) > 0 ? Number(loadedPricingSnapshot.plnRate) : plnRate;
+      const activePlnToEur = (plnVal) => (Number(plnVal) || 0) / activePlnRate;
+      const activeHwPlnMap = activePricing.hardwarePricesPln || hwPlnMap;
+
       const selectedModel = useMemo(
         () => SHOWER_MODELS.find((m) => m.id === selectedModelId) || SHOWER_MODELS[0],
         [selectedModelId]
@@ -3168,6 +3174,8 @@
       }), [fixedMountType, infillMountType, fixedMountA, fixedMountB, nicheTopSupport, pentagonOppositeMount, slidingWallClose, effectiveKnobStyle, stabilizerStyle, wallSealId, bottomSealId, includeThreshold, hingeSeries, hardwareColor, glassThickness]);
 
       const computeQuote = (ov = {}) => {
+        const hwPlnMap = activeHwPlnMap;
+        const plnToEur = activePlnToEur;
         const effGlassThickness = ov.glassThickness ?? glassThickness;
         const effGlassType = ov.glassType ?? glassType;
         const effHardwareColor = ov.hardwareColor ?? hardwareColor;
@@ -3181,7 +3189,7 @@
           glassThickness: effGlassThickness,
         };
 
-        const baseGlasses = selectedModel.calcGlasses(dims, pricing.deductions, flipped, effModelOpts);
+        const baseGlasses = selectedModel.calcGlasses(dims, activePricing.deductions, flipped, effModelOpts);
         const glasses = baseGlasses.map((g, idx) => {
           const gOv = customGlassOverrides[idx] || {};
           const width = gOv.width != null && gOv.width !== '' ? Number(gOv.width) : g.width;
@@ -3195,12 +3203,12 @@
         const totalSqm = glasses.reduce((acc, g) => acc + g.sqm, 0);
         const autoHoles = glasses.reduce((acc, g) => acc + g.holes, 0);
         const finalHoles = holesAutoSync ? autoHoles : customHoles;
-        const glassSqmRate = pricing.glassPerSqm[effGlassThickness]?.[effGlassType] || 72;
+        const glassSqmRate = activePricing.glassPerSqm[effGlassThickness]?.[effGlassType] || 72;
         const glassCost = totalSqm * glassSqmRate;
-        const holesCost = finalHoles * pricing.holePrice;
+        const holesCost = finalHoles * activePricing.holePrice;
 
         const hardwareItems = selectedModel.getHardware(effHardwareColor, dims, effModelOpts, glasses, flipped);
-        const colorMult = pricing.colorMultipliers[effHardwareColor] || 1;
+        const colorMult = activePricing.colorMultipliers[effHardwareColor] || 1;
         const isBlack = effIsBlack;
         const isGold = effIsGold;
         const effectiveSeries = effSeries;
@@ -3314,7 +3322,7 @@
             const maxCut = Math.max(...(item.cuts || [0]));
             const is6mm = String(effGlassThickness) === '6';
             const is10mm = String(effGlassThickness) === '10';
-            const barLen = is10mm ? 3000 : (is6mm ? 2200 : (maxCut > 2200 ? 3000 : (pricing.profileBarLength === 3000 ? 3000 : 2200)));
+            const barLen = is10mm ? 3000 : (is6mm ? 2200 : (maxCut > 2200 ? 3000 : (activePricing.profileBarLength === 3000 ? 3000 : 2200)));
             const { bars } = calcProfileBarsNeeded(item.cuts, barLen);
             if (isBlack) {
               unitPricePln = is10mm
@@ -3444,9 +3452,9 @@
         const hardwareCost = hardwareDetailed.reduce((acc, item) => acc + item.lineTotal, 0);
         const materialsRaw = glassCost + holesCost + hardwareCost;
         const markupAmount = 0;
-        const workCost = Number(pricing.baseWorkCost) || 180;
+        const workCost = Number(activePricing.baseWorkCost) || 180;
         const subtotal = materialsRaw + workCost;
-        const vatAmount = pricing.includeVat ? subtotal * 0.21 : 0;
+        const vatAmount = activePricing.includeVat ? subtotal * 0.21 : 0;
         const grandTotal = subtotal + vatAmount;
 
         return {
@@ -3455,7 +3463,7 @@
         };
       };
 
-      const calculation = useMemo(() => computeQuote(), [selectedModel, dims, flipped, glassThickness, glassType, hardwareColor, hingeSeries, clampStyle, activeColorObj, modelOpts, magnetSealId, glassGlassSealId, wallSealId, bottomSealId, holesAutoSync, customHoles, customGlassOverrides, pricing, plnRate, hwPlnMap]);
+      const calculation = useMemo(() => computeQuote(), [selectedModel, dims, flipped, glassThickness, glassType, hardwareColor, hingeSeries, clampStyle, activeColorObj, modelOpts, magnetSealId, glassGlassSealId, wallSealId, bottomSealId, holesAutoSync, customHoles, customGlassOverrides, activePricing, activePlnRate, activeHwPlnMap]);
 
       const persistProjects = (nextList) => {
         setSavedProjects(nextList);
@@ -3585,6 +3593,20 @@
         clientNotes,
         measurement: currentMeasurement,
         sitePhotos,
+        pricingSnapshot: loadedPricingSnapshot || {
+          savedAt: new Date().toISOString(),
+          plnRate,
+          pricing: {
+            glassPerSqm: pricing.glassPerSqm,
+            holePrice: pricing.holePrice,
+            baseWorkCost: pricing.baseWorkCost,
+            includeVat: pricing.includeVat,
+            profileBarLength: pricing.profileBarLength,
+            colorMultipliers: pricing.colorMultipliers,
+            deductions: pricing.deductions,
+            hardwarePricesPln: pricing.hardwarePricesPln,
+          },
+        },
         grandTotal: calculation.grandTotal,
       });
 
@@ -3609,6 +3631,7 @@
 
       const handleNewMeasurement = () => {
         setActiveProjectId(null);
+        setLoadedPricingSnapshot(null);
         setClientName('');
         setClientAddress('');
         setClientNotes('');
@@ -3622,6 +3645,7 @@
       const handleLoadProject = (proj) => {
         if (!proj) return;
         setActiveProjectId(proj.id);
+        setLoadedPricingSnapshot(proj.pricingSnapshot || null);
         if (proj.selectedModelId) setSelectedModelId(proj.selectedModelId);
         if (proj.dims) setDims(proj.dims);
         setFlipped(Boolean(proj.flipped));
@@ -4896,6 +4920,20 @@
                       </div>
 
                       <div className="space-y-2">
+                        {loadedPricingSnapshot && (
+                          <div className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="font-bold text-amber-900">
+                              🔒 Užfiksuotos {String(loadedPricingSnapshot.savedAt || '').slice(0, 10)} d. kainos
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setLoadedPricingSnapshot(null)}
+                              className="bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold px-2.5 py-1 rounded-lg text-[11px] transition"
+                            >
+                              ↻ Perskaičiuoti pagal šiandienos kainas
+                            </button>
+                          </div>
+                        )}
                         {calculation.glasses.map((g, i) => (
                           <div key={i} className="bg-sky-50/70 border border-sky-200/80 rounded-xl px-3.5 py-2.5 space-y-1.5">
                             <div className="flex items-center justify-between">
