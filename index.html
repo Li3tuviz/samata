@@ -3624,7 +3624,6 @@
           clientName ? `Klientas: ${clientName}` : null,
           clientAddress ? `Objektas: ${clientAddress}` : null,
           `Pusė: ${flipped ? 'Dešinė (R)' : 'Kairė (L)'}`,
-          `Valiutos kursas: 1 € = ${plnRate.toFixed(4)} PLN`,
           `----------------------------------------`,
           `Stiklas: ${glassThickness} mm, ${activeGlassTypeObj?.name}`,
           `Furnitūros spalva: ${activeColorObj.name}`,
@@ -3633,7 +3632,7 @@
           `Bendras stiklo plotas: ${calculation.totalSqm.toFixed(2)} m²`,
           `Iš viso skylių: ${calculation.finalHoles} vnt.`,
           `----------------------------------------`,
-          ...calculation.hardwareDetailed.map((h) => `• ${h.name} × ${h.qty} vnt. — ${h.lineTotal.toFixed(2)} € (${h.lineTotalPln.toFixed(0)} PLN)`),
+          ...calculation.hardwareDetailed.map((h) => `• ${h.name} × ${h.qty} vnt. — ${h.lineTotal.toFixed(2)} €`),
           `----------------------------------------`,
           `Darbų kaina: ${calculation.workCost.toFixed(2)} €`,
           pricing.includeVat ? `PVM (21%): ${calculation.vatAmount.toFixed(2)} €` : null,
@@ -4272,13 +4271,13 @@
                                   key={col.id}
                                   type="button"
                                   onClick={() => setHardwareColor(col.id)}
-                                  className={`flex items-center justify-between gap-2 p-3 rounded-xl border-2 text-left transition ${
+                                  className={`flex items-center justify-between gap-1.5 px-2.5 py-2.5 rounded-xl border-2 text-left transition ${
                                     isSelected ? 'border-sky-500 bg-sky-50 text-slate-900 shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
                                   }`}
                                 >
-                                  <div className="flex items-center gap-2.5">
-                                    <span className={`w-6 h-6 rounded-full shrink-0 bg-gradient-to-br ${col.metalGrad} border`} style={{ borderColor: col.border }} />
-                                    <span className="font-bold text-sm leading-tight">{col.name}</span>
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <span className={`w-5 h-5 rounded-full shrink-0 bg-gradient-to-br ${col.metalGrad} border`} style={{ borderColor: col.border }} />
+                                    <span className="font-bold text-xs sm:text-sm leading-tight">{col.name}</span>
                                   </div>
                                   <span className={`text-[11px] font-extrabold shrink-0 ${isSelected ? 'text-sky-700' : diffRounded > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
                                     {diffLabel}
@@ -4387,7 +4386,7 @@
                             <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-xs font-bold text-slate-700 uppercase">Stumdoma sistema ({activeColorObj.name})</span>
-                                <span className="text-xs font-extrabold text-sky-700">{sysEur.toFixed(2)} € ({sysPln} PLN)</span>
+                                <span className="text-xs font-extrabold text-sky-700">{sysEur.toFixed(2)} €</span>
                               </div>
                               <div className="flex items-center gap-3">
                                 <div className="w-24 h-20 bg-white rounded-xl border border-slate-200 p-1.5 flex items-center justify-center shrink-0">
@@ -4401,11 +4400,6 @@
                                 </div>
                                 <div className="min-w-0 space-y-1">
                                   <div className="text-xs font-bold text-slate-900">{dispCode} — {meta.label}</div>
-                                  {sysUrl && (
-                                    <a href={sysUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-[11px] text-sky-600 hover:underline break-all">
-                                      {sysUrl}
-                                    </a>
-                                  )}
                                 </div>
                               </div>
                             </div>
@@ -4473,7 +4467,7 @@
                                 <div className="flex-1 min-w-0">
                                   <div className="flex flex-wrap items-center justify-between gap-1">
                                     <span className="text-sm font-extrabold text-slate-900">{exactCode}</span>
-                                    <span className="text-xs font-bold text-sky-800 bg-sky-200/70 px-2 py-0.5 rounded">{unitEur.toFixed(2)} € ({unitPln} PLN)</span>
+                                    <span className="text-xs font-bold text-sky-800 bg-sky-200/70 px-2 py-0.5 rounded">{unitEur.toFixed(2)} €</span>
                                   </div>
                                   <label className="inline-block mt-1.5 text-[10px] text-sky-700 font-semibold hover:underline cursor-pointer">
                                     + Įkelti {exactCode} nuotr.
@@ -4530,7 +4524,7 @@
                                   />
                                 </div>
                                 <div className="text-xs font-bold text-sky-700">
-                                  {activeStabObj.code}: {stabEur.toFixed(2)} € ({stabPln} PLN) / vnt.
+                                  {activeStabObj.code}: {stabEur.toFixed(2)} € / vnt.
                                 </div>
                               </div>
                             </div>
@@ -4790,9 +4784,6 @@
                           <span className="text-xs font-bold uppercase text-slate-500">
                             Furnitūra, Profiliai ir Tarpinės ({activeColorObj.name})
                           </span>
-                          <span className="text-[11px] font-semibold text-slate-400">
-                            1 € = {plnRate.toFixed(4)} PLN
-                          </span>
                         </div>
                         <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs">
                           {calculation.hardwareDetailed.map((item, idx) => (
@@ -4808,9 +4799,6 @@
                                 <div className="min-w-0">
                                   <div className="font-medium text-slate-700">
                                     {item.name} <strong className="text-slate-900">× {item.qty}</strong>
-                                  </div>
-                                  <div className="text-[10px] text-slate-400">
-                                    {item.lineTotalPln.toFixed(2)} PLN
                                   </div>
                                 </div>
                               </div>
@@ -4830,7 +4818,7 @@
                           <span>{calculation.holesCost.toFixed(2)} €</span>
                         </div>
                         <div className="flex justify-between text-xs text-slate-300">
-                          <span>Furnitūra ({calculation.hardwareCostPln.toFixed(0)} PLN ÷ {plnRate.toFixed(2)}):</span>
+                          <span>Furnitūra:</span>
                           <span>{calculation.hardwareCost.toFixed(2)} €</span>
                         </div>
                         <div className="flex justify-between text-xs text-amber-300">
