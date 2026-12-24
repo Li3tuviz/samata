@@ -17,6 +17,7 @@
       header, .no-print { display: none !important; }
       body { background: #ffffff !important; }
       .print-break { page-break-before: always; }
+      .break-inside-avoid { break-inside: avoid; page-break-inside: avoid; }
     }
   </style>
   <!-- EMBEDDED_DATA_START -->
@@ -2853,6 +2854,23 @@
       const [clientAddress, setClientAddress] = useState('');
       const [clientNotes, setClientNotes] = useState('');
       const [copied, setCopied] = useState(false);
+      const [supplierCopied, setSupplierCopied] = useState(false);
+      const [sealsExpanded, setSealsExpanded] = useState(false);
+      const [orderPdfMode, setOrderPdfMode] = useState('client');
+      const [sitePhotos, setSitePhotos] = useState([]);
+      const [projectsModalOpen, setProjectsModalOpen] = useState(false);
+      const [projectSearch, setProjectSearch] = useState('');
+      const [activeProjectId, setActiveProjectId] = useState(null);
+      const [savedProjects, setSavedProjects] = useState(() => {
+        try {
+          const raw = localStorage.getItem('d2d_saved_projects_v1');
+          return raw ? JSON.parse(raw) : [];
+        } catch {
+          return [];
+        }
+      });
+      const [pricingSearch, setPricingSearch] = useState('');
+      const [pricingCategory, setPricingCategory] = useState('all');
 
       const [measurementsByModel, setMeasurementsByModel] = useState(() => {
         try {
@@ -3123,14 +3141,27 @@
         glassThickness,
       }), [fixedMountType, infillMountType, fixedMountA, fixedMountB, nicheTopSupport, pentagonOppositeMount, slidingWallClose, effectiveKnobStyle, stabilizerStyle, wallSealId, bottomSealId, includeThreshold, hingeSeries, hardwareColor, glassThickness]);
 
-      const calculation = useMemo(() => {
-        const baseGlasses = selectedModel.calcGlasses(dims, pricing.deductions, flipped, modelOpts);
+      const computeQuote = (ov = {}) => {
+        const effGlassThickness = ov.glassThickness ?? glassThickness;
+        const effGlassType = ov.glassType ?? glassType;
+        const effHardwareColor = ov.hardwareColor ?? hardwareColor;
+        const effColorObj = HARDWARE_COLORS.find((c) => c.id === effHardwareColor) || activeColorObj;
+        const effIsBlack = effHardwareColor === 'black';
+        const effIsGold = effHardwareColor === 'gold';
+        const effSeries = hingeSeries === 'S' && (effIsBlack || effIsGold) ? 'U' : hingeSeries;
+        const effModelOpts = {
+          ...modelOpts,
+          hingeSeries: effSeries,
+          glassThickness: effGlassThickness,
+        };
+
+        const baseGlasses = selectedModel.calcGlasses(dims, pricing.deductions, flipped, effModelOpts);
         const glasses = baseGlasses.map((g, idx) => {
-          const ov = customGlassOverrides[idx] || {};
-          const width = ov.width != null && ov.width !== '' ? Number(ov.width) : g.width;
-          const height = ov.height != null && ov.height !== '' ? Number(ov.height) : g.height;
-          const holes = ov.holes != null && ov.holes !== '' ? Number(ov.holes) : g.holes;
-          const isCustomized = (ov.width != null && ov.width !== '') || (ov.height != null && ov.height !== '') || (ov.holes != null && ov.holes !== '');
+          const gOv = customGlassOverrides[idx] || {};
+          const width = gOv.width != null && gOv.width !== '' ? Number(gOv.width) : g.width;
+          const height = gOv.height != null && gOv.height !== '' ? Number(gOv.height) : g.height;
+          const holes = gOv.holes != null && gOv.holes !== '' ? Number(gOv.holes) : g.holes;
+          const isCustomized = (gOv.width != null && gOv.width !== '') || (gOv.height != null && gOv.height !== '') || (gOv.holes != null && gOv.holes !== '');
           const sqm = (width * height) / 1000000;
           return { ...g, width, height, holes, sqm, isCustomized };
         });
@@ -3138,15 +3169,15 @@
         const totalSqm = glasses.reduce((acc, g) => acc + g.sqm, 0);
         const autoHoles = glasses.reduce((acc, g) => acc + g.holes, 0);
         const finalHoles = holesAutoSync ? autoHoles : customHoles;
-        const glassSqmRate = pricing.glassPerSqm[glassThickness]?.[glassType] || 72;
+        const glassSqmRate = pricing.glassPerSqm[effGlassThickness]?.[effGlassType] || 72;
         const glassCost = totalSqm * glassSqmRate;
         const holesCost = finalHoles * pricing.holePrice;
 
-        const hardwareItems = selectedModel.getHardware(hardwareColor, dims, modelOpts, glasses, flipped);
-        const colorMult = pricing.colorMultipliers[hardwareColor] || 1;
-        const isBlack = hardwareColor === 'black';
-        const isGold = hardwareColor === 'gold';
-        const effectiveSeries = hingeSeries === 'S' && (isBlack || isGold) ? 'U' : hingeSeries;
+        const hardwareItems = selectedModel.getHardware(effHardwareColor, dims, effModelOpts, glasses, flipped);
+        const colorMult = pricing.colorMultipliers[effHardwareColor] || 1;
+        const isBlack = effIsBlack;
+        const isGold = effIsGold;
+        const effectiveSeries = effSeries;
         const sideSuffix = flipped ? 'R' : 'L';
         const colorCodeSuffix = isBlack ? '-RB' : isGold ? '-BP' : '';
         const colorLabelSuffix = isBlack ? ' (Juoda -RB)' : isGold ? ' (Auksinė -BP)' : ' (Chromas)';
@@ -3164,7 +3195,7 @@
             const baseModelCode = isWallHinge ? `SHL-${effectiveSeries}-${resolvedSide}` : `SH-180-${effectiveSeries}-${resolvedSide}`;
             const hingeCode = `${baseModelCode}${colorCodeSuffix}`;
             const styleKey = isWallHinge ? (effectiveSeries === 'S' ? 'shls' : 'shlu') : (effectiveSeries === 'S' ? 'sh180s' : 'sh180u');
-            photoKey = `hinge_${styleKey}_${hardwareColor}_${resolvedSide}`;
+            photoKey = `hinge_${styleKey}_${effHardwareColor}_${resolvedSide}`;
             const pricePrefix = isWallHinge ? (effectiveSeries === 'S' ? 'hinge_shls' : 'hinge_shlu') : (effectiveSeries === 'S' ? 'hinge_sh180s' : 'hinge_sh180u');
             const priceColorKey = isBlack ? 'black' : isGold ? 'gold' : 'chrome';
             const exactPln =
@@ -3172,13 +3203,13 @@
               hwPlnMap[`${pricePrefix}_${priceColorKey}`] ??
               hwPlnMap[`${pricePrefix}_l_chrome`] ??
               190;
-            unitPricePln = (hardwareColor === 'chrome' || isBlack || isGold) ? exactPln : exactPln * colorMult;
+            unitPricePln = (effHardwareColor === 'chrome' || isBlack || isGold) ? exactPln : exactPln * colorMult;
             resolvedName = `Vyris ${hingeCode}${colorLabelSuffix} — ${sideText}`;
           } else if (item.key === 'wallClamp') {
             const effClampStyle = isGold ? 'gc90b1ad' : clampStyle;
-            const clampColKey = isBlack ? 'black' : isGold ? 'gold' : (hardwareColor === 'steel' && effClampStyle === 'gc90b1') ? 'steel' : 'chrome';
+            const clampColKey = isBlack ? 'black' : isGold ? 'gold' : (effHardwareColor === 'steel' && effClampStyle === 'gc90b1') ? 'steel' : 'chrome';
             const clampPriceKey = `clamp_${effClampStyle}_${clampColKey}`;
-            const hasExactClamp = hwPlnMap[clampPriceKey] != null && (isBlack || isGold || hardwareColor === 'chrome' || (hardwareColor === 'steel' && effClampStyle === 'gc90b1'));
+            const hasExactClamp = hwPlnMap[clampPriceKey] != null && (isBlack || isGold || effHardwareColor === 'chrome' || (effHardwareColor === 'steel' && effClampStyle === 'gc90b1'));
             const exactPln = hasExactClamp
               ? hwPlnMap[clampPriceKey]
               : (hwPlnMap[`clamp_${effClampStyle}_chrome`] ?? 60) * colorMult;
@@ -3187,76 +3218,76 @@
             const clampCodeLabel = effClampStyle === 'gc90b1ad'
               ? `GC-90-B1 AD${isBlack ? '-RB' : isGold ? '-BP' : ''} (45×45 mm)`
               : `GC-90-B1${isBlack ? '-RB' : ''} (45×45 mm)`;
-            resolvedName = `Kampukas ${clampCodeLabel} (${activeColorObj.name})`;
+            resolvedName = `Kampukas ${clampCodeLabel} (${effColorObj.name})`;
           } else if (item.key === 'handleKnob' || item.key === 'handleKnobSelected') {
             const kStyle = selectedModel.isSliding ? 'sf04s' : 'sk39';
             const kCode = kStyle === 'sf04s' ? 'SF-04S' : 'SK-39';
-            const kCol = isBlack ? 'black' : (isGold && kStyle === 'sk39' ? 'gold' : (hardwareColor === 'steel' && kStyle === 'sk39' ? 'steel' : 'chrome'));
+            const kCol = isBlack ? 'black' : (isGold && kStyle === 'sk39' ? 'gold' : (effHardwareColor === 'steel' && kStyle === 'sk39' ? 'steel' : 'chrome'));
             const priceKey = `knob_${kStyle}_${kCol}`;
             const defaultPln = kStyle === 'sf04s' ? 76 : 106;
-            const hasExact = hwPlnMap[priceKey] != null && (isBlack || hardwareColor === 'chrome' || hardwareColor === 'steel' || (isGold && kStyle === 'sk39'));
+            const hasExact = hwPlnMap[priceKey] != null && (isBlack || effHardwareColor === 'chrome' || effHardwareColor === 'steel' || (isGold && kStyle === 'sk39'));
             unitPricePln = hasExact
               ? hwPlnMap[priceKey]
               : (hwPlnMap[`knob_${kStyle}_chrome`] ?? defaultPln) * colorMult;
             photoKey = `knob_${kStyle}_${kCol}`;
-            resolvedName = `Rankenėlė ${kCode}${isBlack ? '-RB' : (isGold && kStyle === 'sk39' ? '-BP' : '')} (${activeColorObj.name})`;
+            resolvedName = `Rankenėlė ${kCode}${isBlack ? '-RB' : (isGold && kStyle === 'sk39' ? '-BP' : '')} (${effColorObj.name})`;
           } else if (item.key === 'slidingKnobRound') {
-            unitPricePln = isBlack ? (hwPlnMap.knob_sf04s_black ?? 80) : (hwPlnMap.knob_sf04s_chrome ?? 76) * (hardwareColor === 'chrome' ? 1 : colorMult);
+            unitPricePln = isBlack ? (hwPlnMap.knob_sf04s_black ?? 80) : (hwPlnMap.knob_sf04s_chrome ?? 76) * (effHardwareColor === 'chrome' ? 1 : colorMult);
             photoKey = isBlack ? 'knob_sf04s_black' : 'knob_sf04s_chrome';
-            resolvedName = `Rankenėlė SF-04S${isBlack ? '-RB' : ''} (${activeColorObj.name})`;
+            resolvedName = `Rankenėlė SF-04S${isBlack ? '-RB' : ''} (${effColorObj.name})`;
           } else if (item.key === 'thresholdStrip') {
             unitPricePln = isBlack
               ? (hwPlnMap.threshold_ps60al_black ?? 80)
               : isGold
                 ? (hwPlnMap.threshold_ps60al_gold ?? 88)
-                : hardwareColor === 'steel'
+                : effHardwareColor === 'steel'
                   ? (hwPlnMap.threshold_ps60al_steel ?? 80)
-                  : (hwPlnMap.threshold_ps60al_chrome ?? 80) * (hardwareColor === 'chrome' ? 1 : colorMult);
+                  : (hwPlnMap.threshold_ps60al_chrome ?? 80) * (effHardwareColor === 'chrome' ? 1 : colorMult);
             photoKey = isBlack ? 'threshold_ps60al_black' : isGold ? 'threshold_ps60al_gold' : 'threshold_ps60al_chrome';
-            resolvedName = `Slenkstis PS-60AL${isBlack ? '-RB' : isGold ? '-BP' : ''} (${activeColorObj.name}, ${item.lengthMm || ''} mm)`;
+            resolvedName = `Slenkstis PS-60AL${isBlack ? '-RB' : isGold ? '-BP' : ''} (${effColorObj.name}, ${item.lengthMm || ''} mm)`;
           } else if (item.key === 'threshConn180') {
-            unitPricePln = isBlack ? (hwPlnMap.thresh_conn_sf19_black ?? 26) : (hwPlnMap.thresh_conn_sf19_chrome ?? 24) * (hardwareColor === 'chrome' ? 1 : colorMult);
+            unitPricePln = isBlack ? (hwPlnMap.thresh_conn_sf19_black ?? 26) : (hwPlnMap.thresh_conn_sf19_chrome ?? 24) * (effHardwareColor === 'chrome' ? 1 : colorMult);
             photoKey = isBlack ? 'thresh_conn_sf19_black' : 'thresh_conn_sf19_chrome';
-            resolvedName = `Slenksčio jungtis 180° SF-19${isBlack ? '-RB' : ''} (${activeColorObj.name})`;
+            resolvedName = `Slenksčio jungtis 180° SF-19${isBlack ? '-RB' : ''} (${effColorObj.name})`;
           } else if (item.key === 'threshConn90') {
             unitPricePln = isBlack
               ? (hwPlnMap.thresh_conn_sf20_black ?? 26)
-              : hardwareColor === 'steel'
+              : effHardwareColor === 'steel'
                 ? (hwPlnMap.thresh_conn_sf20_steel ?? 26)
-                : (hwPlnMap.thresh_conn_sf20_chrome ?? 24) * (hardwareColor === 'chrome' ? 1 : colorMult);
+                : (hwPlnMap.thresh_conn_sf20_chrome ?? 24) * (effHardwareColor === 'chrome' ? 1 : colorMult);
             photoKey = isBlack ? 'thresh_conn_sf20_black' : 'thresh_conn_sf20_chrome';
-            resolvedName = `Slenksčio kampukas 90° SF-20${isBlack ? '-RB' : ''} (${activeColorObj.name})`;
+            resolvedName = `Slenksčio kampukas 90° SF-20${isBlack ? '-RB' : ''} (${effColorObj.name})`;
           } else if (item.key === 'nicheLBracket') {
             const sideChar = flipped ? 'R' : 'L';
             const sideLow = sideChar.toLowerCase();
-            const colKey = isBlack ? 'black' : isGold ? 'gold' : hardwareColor === 'steel' ? 'steel' : 'chrome';
+            const colKey = isBlack ? 'black' : isGold ? 'gold' : effHardwareColor === 'steel' ? 'steel' : 'chrome';
             const colSuffix = isBlack ? '-RB' : isGold ? '-BP' : '';
             const priceKey = `stab_sfm010_${sideLow}_${colKey}`;
             photoKey = `stab_sfm010_${sideChar}_${colKey === 'steel' ? 'chrome' : colKey}`;
-            const hasExact = hwPlnMap[priceKey] != null && (hardwareColor === 'chrome' || hardwareColor === 'steel' || isBlack || isGold);
+            const hasExact = hwPlnMap[priceKey] != null && (effHardwareColor === 'chrome' || effHardwareColor === 'steel' || isBlack || isGold);
             unitPricePln = hasExact ? hwPlnMap[priceKey] : (hwPlnMap[`stab_sfm010_${sideLow}_chrome`] ?? 330) * colorMult;
-            resolvedName = `Kampinis laikiklis SFM-010-${sideChar}${colSuffix} (${activeColorObj.name})`;
+            resolvedName = `Kampinis laikiklis SFM-010-${sideChar}${colSuffix} (${effColorObj.name})`;
           } else if (item.key === 'supportBar' || item.key === 'supportBarSelected') {
             const sStyle = item.key === 'supportBarSelected' ? stabilizerStyle : 'sr001s';
             const sCode = sStyle.toUpperCase();
-            const colKey = isBlack ? 'black' : (isGold && sStyle === 'sr111' ? 'gold' : (hardwareColor === 'steel' && (sStyle === 'sr111' || sStyle === 'sr001s') ? 'steel' : 'chrome'));
+            const colKey = isBlack ? 'black' : (isGold && sStyle === 'sr111' ? 'gold' : (effHardwareColor === 'steel' && (sStyle === 'sr111' || sStyle === 'sr001s') ? 'steel' : 'chrome'));
             const priceKey = `stab_${sStyle}_${colKey}`;
             photoKey = `stab_${sStyle}_${colKey}`;
-            const hasExact = hwPlnMap[priceKey] != null && (hardwareColor === 'chrome' || isBlack || (isGold && sStyle === 'sr111') || (hardwareColor === 'steel' && (sStyle === 'sr111' || sStyle === 'sr001s')));
+            const hasExact = hwPlnMap[priceKey] != null && (effHardwareColor === 'chrome' || isBlack || (isGold && sStyle === 'sr111') || (effHardwareColor === 'steel' && (sStyle === 'sr111' || sStyle === 'sr001s')));
             unitPricePln = hasExact ? hwPlnMap[priceKey] : (hwPlnMap[`stab_${sStyle}_chrome`] ?? 210) * colorMult;
-            resolvedName = `Stabilizatorius ${sCode}${isBlack ? '-RB' : (isGold && sStyle === 'sr111' ? '-BP' : '')} (${activeColorObj.name})`;
+            resolvedName = `Stabilizatorius ${sCode}${isBlack ? '-RB' : (isGold && sStyle === 'sr111' ? '-BP' : '')} (${effColorObj.name})`;
           } else if (item.key === 'supportBarT') {
             unitPricePln = (hwPlnMap.stab_t_bar ?? 258) * (isBlack ? 1.12 : colorMult);
             photoKey = 'stab_t_bar';
-            resolvedName = `T-formos kartelė (${activeColorObj.name})`;
+            resolvedName = `T-formos kartelė (${effColorObj.name})`;
           } else if (item.key === 'sidePanelRailConnector') {
-            unitPricePln = isBlack ? (hwPlnMap.connector_ofws4q_black ?? 50) : (hwPlnMap.connector_ofws4q_chrome ?? 40) * (hardwareColor === 'chrome' ? 1 : colorMult);
+            unitPricePln = isBlack ? (hwPlnMap.connector_ofws4q_black ?? 50) : (hwPlnMap.connector_ofws4q_chrome ?? 40) * (effHardwareColor === 'chrome' ? 1 : colorMult);
             photoKey = isBlack ? 'connector_ofws4q_black' : 'connector_ofws4q_chrome';
-            resolvedName = `Jungtis OF-WS-4Q (${activeColorObj.name})`;
+            resolvedName = `Jungtis OF-WS-4Q (${effColorObj.name})`;
           } else if (item.key === 'uProfileBundle') {
             const maxCut = Math.max(...(item.cuts || [0]));
-            const is6mm = String(glassThickness) === '6';
-            const is10mm = String(glassThickness) === '10';
+            const is6mm = String(effGlassThickness) === '6';
+            const is10mm = String(effGlassThickness) === '10';
             const barLen = is10mm ? 3000 : (is6mm ? 2200 : (maxCut > 2200 ? 3000 : (pricing.profileBarLength === 3000 ? 3000 : 2200)));
             const { bars } = calcProfileBarsNeeded(item.cuts, barLen);
             if (isBlack) {
@@ -3271,14 +3302,14 @@
                 : is6mm
                   ? (hwPlnMap.profile_sfl101a_6mm_2200 ?? 90)
                   : (barLen === 3000 ? (hwPlnMap.profile_sfl101a_3000 ?? 120) : (hwPlnMap.profile_sfl101a_2200 ?? 90));
-              unitPricePln = basePln * ((hardwareColor === 'chrome' || hardwareColor === 'steel') ? 1 : colorMult);
+              unitPricePln = basePln * ((effHardwareColor === 'chrome' || effHardwareColor === 'steel') ? 1 : colorMult);
             }
             const unitPriceEur = plnToEur(unitPricePln);
             return {
               ...item,
               photoKey: isBlack ? `profile_sfl101a_rb_${barLen}` : `profile_sfl101a_${barLen}`,
               qty: bars,
-              name: `U profilis SFL-101A/${glassThickness}mm (${activeColorObj.name}, ${(barLen / 1000).toFixed(1)} m — ${item.desc})`,
+              name: `U profilis SFL-101A/${effGlassThickness}mm (${effColorObj.name}, ${(barLen / 1000).toFixed(1)} m — ${item.desc})`,
               unitPricePln,
               lineTotalPln: unitPricePln * bars,
               unitPrice: unitPriceEur,
@@ -3286,13 +3317,13 @@
             };
           } else if (item.key === 'coverProfile6mm') {
             const { bars } = calcProfileBarsNeeded(item.cuts, 3000);
-            unitPricePln = isBlack ? (hwPlnMap.profile_cover_6mm_black ?? 110) : (hwPlnMap.profile_cover_6mm_chrome ?? 96) * (hardwareColor === 'chrome' ? 1 : colorMult);
+            unitPricePln = isBlack ? (hwPlnMap.profile_cover_6mm_black ?? 110) : (hwPlnMap.profile_cover_6mm_chrome ?? 96) * (effHardwareColor === 'chrome' ? 1 : colorMult);
             const unitPriceEur = plnToEur(unitPricePln);
             return {
               ...item,
               photoKey: isBlack ? 'profile_cover_6mm_black' : 'profile_cover_6mm_chrome',
               qty: bars,
-              name: `Profilis SFC-101/6mm (${activeColorObj.name} — ${item.desc})`,
+              name: `Profilis SFC-101/6mm (${effColorObj.name} — ${item.desc})`,
               unitPricePln,
               lineTotalPln: unitPricePln * bars,
               unitPrice: unitPriceEur,
@@ -3357,13 +3388,13 @@
               resolvedName = `Apatinė durų tarpinė ${isBlack ? 'IPS-16' : 'PS-16'} (${item.lengthMm || ''} mm)`;
             }
           } else if (item.key === 'slidingSystemCornerBlack' || item.key === 'slidingSystemCornerChrome' || item.key === 'slidingSystemSingle') {
-            const meta = SLIDING_SYSTEM_META[hardwareColor] || SLIDING_SYSTEM_META.chrome;
+            const meta = SLIDING_SYSTEM_META[effHardwareColor] || SLIDING_SYSTEM_META.chrome;
             unitPricePln = hwPlnMap[meta.priceKey] ?? hwPlnMap[meta.fallbackKey] ?? 645;
             const qtySuffix = item.key !== 'slidingSystemSingle' ? ` — ${item.qty} kompl.` : '';
             resolvedName = `Stumdoma sistema ${meta.code} (${meta.label}${qtySuffix})`;
             photoKey = meta.priceKey;
           } else if (item.key === 'wallMagnetProfile') {
-            unitPricePln = isBlack ? (hwPlnMap.profile_sl029_rb ?? 240) : (hwPlnMap.profile_sl029 ?? 220) * (hardwareColor === 'chrome' ? 1 : colorMult);
+            unitPricePln = isBlack ? (hwPlnMap.profile_sl029_rb ?? 240) : (hwPlnMap.profile_sl029 ?? 220) * (effHardwareColor === 'chrome' ? 1 : colorMult);
             photoKey = isBlack ? 'profile_sl029_rb' : 'profile_sl029';
             resolvedName = `Sieninis magneto profilis ${isBlack ? 'SL-029-RB' : 'SL-029'} (${item.lengthMm || ''} mm)`;
           } else {
@@ -3396,7 +3427,196 @@
           glasses, totalSqm, autoHoles, finalHoles, glassSqmRate, glassCost, holesCost,
           hardwareDetailed, hardwareCost, hardwareCostPln, materialsRaw, markupAmount, workCost, subtotal, vatAmount, grandTotal,
         };
-      }, [selectedModel, dims, flipped, glassThickness, glassType, hardwareColor, hingeSeries, clampStyle, activeColorObj, modelOpts, magnetSealId, glassGlassSealId, wallSealId, bottomSealId, holesAutoSync, customHoles, customGlassOverrides, pricing, plnRate, hwPlnMap]);
+      };
+
+      const calculation = useMemo(() => computeQuote(), [selectedModel, dims, flipped, glassThickness, glassType, hardwareColor, hingeSeries, clampStyle, activeColorObj, modelOpts, magnetSealId, glassGlassSealId, wallSealId, bottomSealId, holesAutoSync, customHoles, customGlassOverrides, pricing, plnRate, hwPlnMap]);
+
+      const persistProjects = (nextList) => {
+        setSavedProjects(nextList);
+        try { localStorage.setItem('d2d_saved_projects_v1', JSON.stringify(nextList)); } catch {}
+      };
+
+      const buildCurrentProjectPayload = (idOverride = null) => ({
+        id: idOverride || activeProjectId || `proj_${Date.now()}`,
+        updatedAt: new Date().toISOString(),
+        selectedModelId,
+        dims,
+        flipped,
+        glassThickness,
+        glassType,
+        hardwareColor,
+        hingeSeries,
+        clampStyle,
+        fixedMountType,
+        infillMountType,
+        fixedMountA,
+        fixedMountB,
+        nicheTopSupport,
+        pentagonOppositeMount,
+        slidingWallClose,
+        customGlassOverrides,
+        knobStyle,
+        stabilizerStyle,
+        magnetSealId,
+        glassGlassSealId,
+        wallSealId,
+        bottomSealId,
+        includeThreshold,
+        customHoles,
+        holesAutoSync,
+        clientName,
+        clientAddress,
+        clientNotes,
+        measurement: currentMeasurement,
+        sitePhotos,
+        grandTotal: calculation.grandTotal,
+      });
+
+      const handleSaveProject = () => {
+        const payload = buildCurrentProjectPayload();
+        const exists = savedProjects.some((p) => p.id === payload.id);
+        const nextList = exists
+          ? savedProjects.map((p) => (p.id === payload.id ? payload : p))
+          : [payload, ...savedProjects];
+        persistProjects(nextList);
+        setActiveProjectId(payload.id);
+      };
+
+      const handleSaveAsNewProject = () => {
+        const newId = `proj_${Date.now()}`;
+        const payload = buildCurrentProjectPayload(newId);
+        persistProjects([payload, ...savedProjects]);
+        setActiveProjectId(newId);
+      };
+
+      const handleNewMeasurement = () => {
+        setActiveProjectId(null);
+        setClientName('');
+        setClientAddress('');
+        setClientNotes('');
+        setSitePhotos([]);
+        setCustomGlassOverrides({});
+        setDims({ ...selectedModel.defaultDims });
+        setFlipped(false);
+        resetCurrentMeasurement();
+      };
+
+      const handleLoadProject = (proj) => {
+        if (!proj) return;
+        setActiveProjectId(proj.id);
+        if (proj.selectedModelId) setSelectedModelId(proj.selectedModelId);
+        if (proj.dims) setDims(proj.dims);
+        setFlipped(Boolean(proj.flipped));
+        if (proj.glassThickness) setGlassThickness(proj.glassThickness);
+        if (proj.glassType) setGlassType(proj.glassType);
+        if (proj.hardwareColor) setHardwareColor(proj.hardwareColor);
+        if (proj.hingeSeries) setHingeSeries(proj.hingeSeries);
+        if (proj.clampStyle) setClampStyle(proj.clampStyle);
+        if (proj.fixedMountType) setFixedMountType(proj.fixedMountType);
+        if (proj.infillMountType) setInfillMountType(proj.infillMountType);
+        if (proj.fixedMountA) setFixedMountA(proj.fixedMountA);
+        if (proj.fixedMountB) setFixedMountB(proj.fixedMountB);
+        if (proj.nicheTopSupport) setNicheTopSupport(proj.nicheTopSupport);
+        if (proj.pentagonOppositeMount) setPentagonOppositeMount(proj.pentagonOppositeMount);
+        if (proj.slidingWallClose) setSlidingWallClose(proj.slidingWallClose);
+        setCustomGlassOverrides(proj.customGlassOverrides || {});
+        if (proj.knobStyle) setKnobStyle(proj.knobStyle);
+        if (proj.stabilizerStyle) setStabilizerStyle(proj.stabilizerStyle);
+        if (proj.magnetSealId) setMagnetSealId(proj.magnetSealId);
+        if (proj.glassGlassSealId) setGlassGlassSealId(proj.glassGlassSealId);
+        if (proj.wallSealId) setWallSealId(proj.wallSealId);
+        if (proj.bottomSealId) setBottomSealId(proj.bottomSealId);
+        if (proj.includeThreshold !== undefined) setIncludeThreshold(proj.includeThreshold);
+        if (proj.customHoles != null) setCustomHoles(proj.customHoles);
+        if (proj.holesAutoSync !== undefined) setHolesAutoSync(proj.holesAutoSync);
+        setClientName(proj.clientName || '');
+        setClientAddress(proj.clientAddress || '');
+        setClientNotes(proj.clientNotes || '');
+        setSitePhotos(Array.isArray(proj.sitePhotos) ? proj.sitePhotos : []);
+        if (proj.measurement && proj.selectedModelId) {
+          setMeasurementsByModel((prev) => {
+            const updated = { ...prev, [proj.selectedModelId]: proj.measurement };
+            try { localStorage.setItem('d2d_cabin_measurements_v1', JSON.stringify(updated)); } catch {}
+            return updated;
+          });
+        }
+        setProjectsModalOpen(false);
+      };
+
+      const handleDuplicateProject = (proj) => {
+        const copy = {
+          ...proj,
+          id: `proj_${Date.now()}`,
+          updatedAt: new Date().toISOString(),
+          clientName: proj.clientName ? `${proj.clientName} (kopija)` : 'Kopija',
+        };
+        persistProjects([copy, ...savedProjects]);
+      };
+
+      const handleDeleteProject = (id) => {
+        persistProjects(savedProjects.filter((p) => p.id !== id));
+        if (activeProjectId === id) setActiveProjectId(null);
+      };
+
+      const handleSitePhotoUpload = (e) => {
+        const files = Array.from(e.target.files || []);
+        files.forEach((file) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+              const maxSide = 720;
+              const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+              const w = Math.round(img.width * scale);
+              const h = Math.round(img.height * scale);
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, w, h);
+              const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+              setSitePhotos((prev) => [...prev, { id: `ph_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, dataUrl, name: file.name }]);
+            };
+            img.src = String(reader.result || '');
+          };
+          reader.readAsDataURL(file);
+        });
+        e.target.value = '';
+      };
+
+      const removeSitePhoto = (id) => {
+        setSitePhotos((prev) => prev.filter((p) => p.id !== id));
+      };
+
+      const handleCopySupplierOrder = () => {
+        const lines = [
+          `FURNITŪROS UŽSAKYMAS (${selectedModel.code} – ${selectedModel.name})`,
+          `Spalva: ${activeColorObj.name} | Stiklas: ${glassThickness} mm`,
+          `----------------------------------------`,
+          ...calculation.hardwareDetailed.map((h, i) => `${i + 1}. ${h.name} × ${h.qty} vnt. (~${h.lineTotalPln.toFixed(0)} PLN)`),
+          `----------------------------------------`,
+          `Apytikslė suma: ~${calculation.hardwareCostPln.toFixed(0)} PLN (${calculation.hardwareCost.toFixed(2)} €)`,
+        ];
+        navigator.clipboard?.writeText(lines.join('\n')).then(() => {
+          setSupplierCopied(true);
+          setTimeout(() => setSupplierCopied(false), 2500);
+        });
+      };
+
+      const getWhatsAppUrl = () => {
+        const text = [
+          `Sveiki${clientName ? `, ${clientName}` : ''}!`,
+          `Siunčiu dušo kabinos pasiūlymą:`,
+          `• Modelis: ${selectedModel.code} – ${selectedModel.name} (${flipped ? 'Dešinė R' : 'Kairė L'})`,
+          `• Matmenys: ${dims.widthA || ''}${dims.widthB ? ` × ${dims.widthB}` : ''} × ${dims.height || ''} mm`,
+          `• Stiklas: ${glassThickness} mm (${activeGlassTypeObj?.name})`,
+          `• Furnitūra: ${activeColorObj.name}`,
+          `• Galutinė kaina su darbais: ${calculation.grandTotal.toFixed(2)} €`,
+          clientAddress ? `• Adresas: ${clientAddress}` : null,
+          clientNotes ? `• Pastabos: ${clientNotes}` : null,
+        ].filter(Boolean).join('\n');
+        return `https://wa.me/?text=${encodeURIComponent(text)}`;
+      };
 
       const handleCopyEstimate = () => {
         const lines = [
@@ -3583,7 +3803,7 @@
       ];
 
       return (
-        <div className="min-h-screen bg-slate-100 text-slate-900 pb-16">
+        <div className="min-h-screen bg-slate-100 text-slate-900 pb-28 lg:pb-16">
           <header className="sticky top-0 z-30 bg-slate-900 text-white shadow-md">
             <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
@@ -3606,7 +3826,15 @@
                   </div>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center bg-slate-800 p-1 rounded-xl border border-slate-700 gap-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setProjectsModalOpen(true)}
+                  className="bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5"
+                >
+                  <span>📁 Objektai ({savedProjects.length})</span>
+                </button>
+                <div className="flex flex-wrap items-center bg-slate-800 p-1 rounded-xl border border-slate-700 gap-1">
                 <button
                   type="button"
                   onClick={() => setActiveTab('measure')}
@@ -3634,6 +3862,7 @@
                 >
                   Kainynas {uploadedPhotosCount > 0 ? `(${uploadedPhotosCount} nuotr.)` : ''}
                 </button>
+              </div>
               </div>
             </div>
           </header>
@@ -3714,19 +3943,62 @@
                             if (field.key === 'widthA') dynLabel = 'Šoninio stabilaus stiklo plotis A (mm)';
                             if (field.key === 'widthB') dynLabel = 'Priekio (durų) pusės plotis B (mm)';
                           }
+                          const curVal = Number(dims[field.key]) || 0;
+                          const isSuspicious = field.key === 'height'
+                            ? (curVal > 0 && (curVal < 1200 || curVal > 2500))
+                            : (curVal > 0 && (curVal < 200 || curVal > 2500));
                           return (
-                            <div key={field.key} className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                              <label className="block text-xs font-bold text-slate-600 mb-1.5">{dynLabel}</label>
-                              <div className="flex items-center gap-2">
+                            <div key={field.key} className={`p-3 rounded-xl border ${isSuspicious ? 'bg-amber-50 border-amber-300' : 'bg-slate-50 border-slate-200'}`}>
+                              <div className="flex items-center justify-between gap-1 mb-1.5">
+                                <label className="block text-xs font-bold text-slate-600">{dynLabel}</label>
+                                {field.key === 'height' && (
+                                  <div className="flex items-center gap-1">
+                                    {[1900, 2000, 2100].map((hPreset) => (
+                                      <button
+                                        key={hPreset}
+                                        type="button"
+                                        onClick={() => handleDimChange('height', String(hPreset))}
+                                        className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold border transition ${
+                                          curVal === hPreset
+                                            ? 'bg-sky-600 text-white border-sky-600'
+                                            : 'bg-white text-slate-600 border-slate-300 hover:border-sky-400'
+                                        }`}
+                                      >
+                                        {hPreset}
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleDimChange(field.key, String(Math.max(0, curVal - 10)))}
+                                  className="px-2 py-2.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-xs font-extrabold text-slate-700 shrink-0"
+                                >
+                                  −10
+                                </button>
                                 <input
                                   type="number"
                                   inputMode="numeric"
                                   value={dims[field.key] || ''}
                                   onChange={(e) => handleDimChange(field.key, e.target.value)}
-                                  className="w-full text-lg font-extrabold text-slate-900 bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                                  className="w-full text-lg font-extrabold text-slate-900 bg-white border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500 text-center"
                                 />
-                                <span className="text-sm font-bold text-slate-400">mm</span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDimChange(field.key, String(curVal + 10))}
+                                  className="px-2 py-2.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-xs font-extrabold text-slate-700 shrink-0"
+                                >
+                                  +10
+                                </button>
+                                <span className="text-xs font-bold text-slate-400 shrink-0">mm</span>
                               </div>
+                              {isSuspicious && (
+                                <div className="text-[11px] font-bold text-amber-800 mt-1">
+                                  ⚠ Įtartinai {curVal < 1200 ? 'mažas' : 'didelis'} matmuo ({curVal} mm) — patikrinkite!
+                                </div>
+                              )}
                             </div>
                           );
                         })}
@@ -3935,18 +4207,28 @@
                         <div>
                           <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Stiklo storis</label>
                           <div className="grid grid-cols-3 gap-2">
-                            {GLASS_THICKNESSES.map((th) => (
-                              <button
-                                key={th}
-                                type="button"
-                                onClick={() => setGlassThickness(th)}
-                                className={`py-3 rounded-xl font-extrabold text-sm border-2 transition ${
-                                  glassThickness === th ? 'border-sky-500 bg-sky-500 text-white shadow-sm' : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-sky-300'
-                                }`}
-                              >
-                                {th} mm
-                              </button>
-                            ))}
+                            {GLASS_THICKNESSES.map((th) => {
+                              const diff = computeQuote({ glassThickness: th }).grandTotal - calculation.grandTotal;
+                              const diffRounded = Math.round(diff);
+                              const diffLabel = th === glassThickness
+                                ? 'pasirinkta'
+                                : `${diffRounded >= 0 ? '+' : '−'}${Math.abs(diffRounded)} €`;
+                              return (
+                                <button
+                                  key={th}
+                                  type="button"
+                                  onClick={() => setGlassThickness(th)}
+                                  className={`py-2.5 px-2 rounded-xl font-extrabold text-sm border-2 transition flex flex-col items-center ${
+                                    glassThickness === th ? 'border-sky-500 bg-sky-500 text-white shadow-sm' : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-sky-300'
+                                  }`}
+                                >
+                                  <span>{th} mm</span>
+                                  <span className={`text-[10px] font-bold ${glassThickness === th ? 'text-sky-100' : diffRounded > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                                    {diffLabel}
+                                  </span>
+                                </button>
+                              );
+                            })}
                           </div>
                         </div>
                         <div>
@@ -3978,20 +4260,30 @@
                         <h3 className="font-bold text-base text-slate-800">Furnitūra ir Tvirtinimas</h3>
                         <div>
                           <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Furnitūros spalva</label>
-                          <div className="grid grid-cols-2 gap-2.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             {HARDWARE_COLORS.map((col) => {
                               const isSelected = hardwareColor === col.id;
+                              const diff = computeQuote({ hardwareColor: col.id }).grandTotal - calculation.grandTotal;
+                              const diffRounded = Math.round(diff);
+                              const diffLabel = isSelected
+                                ? '0 €'
+                                : `${diffRounded >= 0 ? '+' : '−'}${Math.abs(diffRounded)} €`;
                               return (
                                 <button
                                   key={col.id}
                                   type="button"
                                   onClick={() => setHardwareColor(col.id)}
-                                  className={`flex items-center gap-3 p-3 rounded-xl border-2 text-left transition ${
+                                  className={`flex items-center justify-between gap-2 p-3 rounded-xl border-2 text-left transition ${
                                     isSelected ? 'border-sky-500 bg-sky-50 text-slate-900 shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
                                   }`}
                                 >
-                                  <span className={`w-6 h-6 rounded-full shrink-0 bg-gradient-to-br ${col.metalGrad} border`} style={{ borderColor: col.border }} />
-                                  <span className="font-bold text-sm">{col.name}</span>
+                                  <div className="flex items-center gap-2.5">
+                                    <span className={`w-6 h-6 rounded-full shrink-0 bg-gradient-to-br ${col.metalGrad} border`} style={{ borderColor: col.border }} />
+                                    <span className="font-bold text-sm leading-tight">{col.name}</span>
+                                  </div>
+                                  <span className={`text-[11px] font-extrabold shrink-0 ${isSelected ? 'text-sky-700' : diffRounded > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                                    {diffLabel}
+                                  </span>
                                 </button>
                               );
                             })}
@@ -4246,6 +4538,45 @@
                           );
                         })()}
 
+                        {(selectedModel.hasThresholdOption || selectedModel.hasMagnetOption || selectedModel.hasWallSealOption || selectedModel.hasGlassGlassSealOption || selectedModel.hasBottomSealOption) && (() => {
+                          const summaryParts = [];
+                          if (selectedModel.hasThresholdOption) summaryParts.push(includeThreshold ? 'Slenkstis PS-60AL' : 'Be slenksčio');
+                          if (selectedModel.hasMagnetOption) {
+                            const magObj = selectedModel.id === 'pentagon_135'
+                              ? { code: 'PS-9M' }
+                              : (MAGNET_SEALS_LIST.find((m) => m.id === magnetSealId) || { code: 'PS-10M' });
+                            summaryParts.push(magObj.code.split(' ')[0]);
+                          }
+                          if (selectedModel.hasWallSealOption) {
+                            const wObj = WALL_SEALS_LIST.find((w) => w.id === wallSealId);
+                            summaryParts.push(wObj ? wObj.code.split(' ')[0] : 'PS-11');
+                          }
+                          if (selectedModel.hasGlassGlassSealOption) {
+                            const ggId = (selectedModel.isSliding && glassGlassSealId === 'ps2') ? 'ps13c' : glassGlassSealId;
+                            const ggObj = GLASS_GLASS_SEALS_LIST.find((g) => g.id === ggId);
+                            summaryParts.push(ggObj ? ggObj.code.split(' ')[0] : 'PS-13C');
+                          }
+                          if (selectedModel.hasBottomSealOption) {
+                            const bObj = BOTTOM_SEALS_LIST.find((b) => b.id === bottomSealId);
+                            summaryParts.push(bObj ? bObj.code.split(' ')[0] : 'PS-16');
+                          }
+                          return (
+                            <div className="pt-2 border-t border-slate-100">
+                              <button
+                                type="button"
+                                onClick={() => setSealsExpanded((v) => !v)}
+                                className="w-full flex items-center justify-between gap-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5 text-left transition"
+                              >
+                                <div className="min-w-0">
+                                  <div className="text-xs font-extrabold uppercase text-slate-700">Slenkstis ir tarpinės</div>
+                                  <div className="text-[11px] text-slate-500 truncate">{summaryParts.join(' • ')}</div>
+                                </div>
+                                <span className="text-xs font-extrabold text-sky-700 shrink-0">
+                                  {sealsExpanded ? 'Slėpti ▲' : 'Keisti ▼'}
+                                </span>
+                              </button>
+                              {sealsExpanded && (
+                                <div className="mt-3 space-y-3">
                         {selectedModel.hasThresholdOption && (() => {
                           const isBlack = hardwareColor === 'black';
                           const isGold = hardwareColor === 'gold';
@@ -4417,6 +4748,11 @@
                             </div>
                           );
                         })()}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
                     </section>
                   </div>
@@ -4520,16 +4856,61 @@
                           <input type="text" placeholder="Objekto adresas" value={clientAddress} onChange={(e) => setClientAddress(e.target.value)} className="text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5" />
                         </div>
                         <input type="text" placeholder="Pastabos" value={clientNotes} onChange={(e) => setClientNotes(e.target.value)} className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5" />
+
+                        {/* Objekto nuotraukos (canvas 720px JPEG) */}
+                        <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-slate-700">📷 Objekto nuotraukos ({sitePhotos.length})</span>
+                            <label className="cursor-pointer bg-white hover:bg-sky-50 text-sky-700 border border-sky-300 text-xs font-bold px-2.5 py-1 rounded-lg transition">
+                              + Pridėti nuotr.
+                              <input type="file" accept="image/*" multiple onChange={handleSitePhotoUpload} className="hidden" />
+                            </label>
+                          </div>
+                          {sitePhotos.length > 0 && (
+                            <div className="grid grid-cols-4 gap-2">
+                              {sitePhotos.map((ph) => (
+                                <div key={ph.id} className="relative aspect-square rounded-lg overflow-hidden border border-slate-300 bg-white">
+                                  <img src={ph.dataUrl} alt={ph.name} className="w-full h-full object-cover" />
+                                  <button
+                                    type="button"
+                                    onClick={() => removeSitePhoto(ph.id)}
+                                    className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-slate-900/80 text-white text-xs font-bold flex items-center justify-center hover:bg-rose-600"
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-3 pt-1">
-                        <button type="button" onClick={handleCopyEstimate} className="bg-sky-500 hover:bg-sky-600 text-white font-bold py-3 px-4 rounded-xl text-sm shadow transition">
+                      <div className="grid grid-cols-2 gap-2.5 pt-1">
+                        <button type="button" onClick={handleCopyEstimate} className="bg-sky-500 hover:bg-sky-600 text-white font-bold py-2.5 px-3 rounded-xl text-xs sm:text-sm shadow transition">
                           {copied ? '✓ Nukopijuota!' : 'Kopijuoti sąmatą'}
                         </button>
-                        <button type="button" onClick={() => setActiveTab('order')} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl text-sm shadow transition">
+                        <button type="button" onClick={() => setActiveTab('order')} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-3 rounded-xl text-xs sm:text-sm shadow transition">
                           Užsakymo lapas →
                         </button>
+                        <a
+                          href={getWhatsAppUrl()}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="bg-green-600 hover:bg-green-700 text-white font-bold py-2.5 px-3 rounded-xl text-xs sm:text-sm shadow transition text-center"
+                        >
+                          💬 WhatsApp / SMS
+                        </a>
+                        <button type="button" onClick={handleCopySupplierOrder} className="bg-slate-800 hover:bg-slate-900 text-white font-bold py-2.5 px-3 rounded-xl text-xs sm:text-sm shadow transition">
+                          {supplierCopied ? '✓ Tiekėjui nukop.!' : '📋 Tiekėjui'}
+                        </button>
                       </div>
+                      <button
+                        type="button"
+                        onClick={handleSaveProject}
+                        className="w-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm transition"
+                      >
+                        💾 {activeProjectId ? 'Atnaujinti išsaugotą objektą' : 'Išsaugoti objektą'}
+                      </button>
                     </section>
                   </div>
                 </div>
@@ -4537,12 +4918,14 @@
             )}
 
             {activeTab === 'order' && (
-              /* UŽSAKYMO FORMA: FURNITŪRA + VIENETAI IR GALE STIKLO GAMYBINIAI BRĖŽINIAI */
+              /* UŽSAKYMO FORMA: PASIŪLYMAS KLIENTUI ARBA GAMYBINIS UŽSAKYMAS */
               <div className="max-w-5xl mx-auto space-y-6">
                 <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
                     <div>
-                      <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-600">Užsakymo komplektacija</span>
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-600">
+                        {orderPdfMode === 'client' ? 'Pasiūlymas klientui' : 'Gamybinis užsakymas'}
+                      </span>
                       <h2 className="text-xl font-black text-slate-900">
                         {selectedModel.code} – {selectedModel.name} ({flipped ? 'Dešinė R' : 'Kairė L'})
                       </h2>
@@ -4552,7 +4935,27 @@
                         {clientAddress ? ` • Adresas: ${clientAddress}` : ''}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2 no-print">
+                    <div className="flex flex-wrap items-center gap-2 no-print">
+                      <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+                        <button
+                          type="button"
+                          onClick={() => setOrderPdfMode('client')}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                            orderPdfMode === 'client' ? 'bg-sky-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          👤 Pasiūlymas klientui
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setOrderPdfMode('production')}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                            orderPdfMode === 'production' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          🏭 Gamybinis užsakymas
+                        </button>
+                      </div>
                       <button
                         type="button"
                         onClick={() => window.print()}
@@ -4563,36 +4966,108 @@
                     </div>
                   </div>
 
-                  {/* 1. FURNITŪROS TIPAS IR VIENETAI */}
-                  <div>
-                    <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-700 mb-3">
-                      1. Furnitūros tipas ir vienetai
-                    </h3>
-                    <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                      <table className="w-full text-sm text-left border-collapse">
-                        <thead>
-                          <tr className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-600">
-                            <th className="py-2.5 px-3">Nr.</th>
-                            <th className="py-2.5 px-3">Furnitūros tipas / pavadinimas</th>
-                            <th className="py-2.5 px-3 text-right">Vienetai</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {calculation.hardwareDetailed.map((item, idx) => (
-                            <tr key={idx} className="bg-white">
-                              <td className="py-2.5 px-3 text-slate-400 font-bold">{idx + 1}</td>
-                              <td className="py-2.5 px-3 font-semibold text-slate-800">{item.name}</td>
-                              <td className="py-2.5 px-3 text-right font-black text-slate-900">{item.qty} vnt.</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                  {orderPdfMode === 'client' ? (
+                    <div className="space-y-5">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+                        <div className="break-inside-avoid">
+                          <TopDown2DPlan model={selectedModel} dims={dims} flipped={flipped} hardwareColorHex={activeColorObj.hex} />
+                        </div>
+                        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3 text-sm break-inside-avoid">
+                          <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-600">Komplektacijos santrauka</h3>
+                          <div className="space-y-1.5 text-xs">
+                            <div className="flex justify-between py-1 border-b border-slate-200/70">
+                              <span className="text-slate-500">Angos matmenys:</span>
+                              <strong className="text-slate-900">
+                                {dims.widthA || '—'}{dims.widthB ? ` × ${dims.widthB}` : ''} × {dims.height || '—'} mm
+                              </strong>
+                            </div>
+                            <div className="flex justify-between py-1 border-b border-slate-200/70">
+                              <span className="text-slate-500">Grūdintas stiklas:</span>
+                              <strong className="text-slate-900">{glassThickness} mm • {activeGlassTypeObj.name}</strong>
+                            </div>
+                            <div className="flex justify-between py-1 border-b border-slate-200/70">
+                              <span className="text-slate-500">Furnitūros spalva:</span>
+                              <strong className="text-slate-900">{activeColorObj.name}</strong>
+                            </div>
+                            {selectedModel.hasThresholdOption && (
+                              <div className="flex justify-between py-1 border-b border-slate-200/70">
+                                <span className="text-slate-500">Slenkstis:</span>
+                                <strong className="text-slate-900">{includeThreshold ? 'Su slenksčiu PS-60AL' : 'Be slenksčio'}</strong>
+                              </div>
+                            )}
+                            {clientNotes && (
+                              <div className="pt-1 text-slate-600">
+                                <strong>Pastabos:</strong> {clientNotes}
+                              </div>
+                            )}
+                          </div>
+                          <div className="bg-slate-900 text-white rounded-xl p-4 flex items-baseline justify-between mt-2">
+                            <span className="text-xs font-bold uppercase tracking-wide text-slate-300">
+                              Galutinė kaina {pricing.includeVat ? '(su PVM)' : ''}
+                            </span>
+                            <span className="text-2xl font-black text-emerald-400">{calculation.grandTotal.toFixed(2)} €</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {sitePhotos.length > 0 && (
+                        <div className="space-y-2 break-inside-avoid">
+                          <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-600">Objekto nuotraukos</h3>
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                            {sitePhotos.map((ph) => (
+                              <div key={ph.id} className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+                                <img src={ph.dataUrl} alt={ph.name} className="w-full h-44 object-cover" />
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  </div>
+                  ) : (
+                    /* 1. FURNITŪROS TIPAS IR VIENETAI (GAMYBINIS) */
+                    <div>
+                      <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-700 mb-3">
+                        1. Furnitūros tipas ir vienetai
+                      </h3>
+                      <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table className="w-full text-sm text-left border-collapse">
+                          <thead>
+                            <tr className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-600">
+                              <th className="py-2.5 px-3">Nr.</th>
+                              <th className="py-2.5 px-3">Furnitūros tipas / pavadinimas</th>
+                              <th className="py-2.5 px-3 text-right">Vienetai</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {calculation.hardwareDetailed.map((item, idx) => (
+                              <tr key={idx} className="bg-white">
+                                <td className="py-2.5 px-3 text-slate-400 font-bold">{idx + 1}</td>
+                                <td className="py-2.5 px-3 font-semibold text-slate-800">{item.name}</td>
+                                <td className="py-2.5 px-3 text-right font-black text-slate-900">{item.qty} vnt.</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
                 </section>
 
-                {/* MATAVIMO LAPAS IR SIENŲ POSVYRIAI (SPAUSDINIMUI) */}
-                {hasMeasurementData(currentMeasurement) && (
+                {orderPdfMode === 'production' && sitePhotos.length > 0 && (
+                  <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-3 break-inside-avoid">
+                    <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-700">Objekto nuotraukos</h3>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      {sitePhotos.map((ph) => (
+                        <div key={ph.id} className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+                          <img src={ph.dataUrl} alt={ph.name} className="w-full h-44 object-cover" />
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {/* MATAVIMO LAPAS IR SIENŲ POSVYRIAI (GAMYBINIS SPAUSDINIMUI) */}
+                {orderPdfMode === 'production' && hasMeasurementData(currentMeasurement) && (
                   <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm break-inside-avoid">
                     <WallTiltMeasurementBlueprint
                       model={selectedModel}
@@ -4605,29 +5080,31 @@
                 )}
 
                 {/* 2. GALE — STIKLO GAMYBINIAI BRĖŽINIAI SU MATMENIMIS */}
-                <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4 print-break">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-                    <div>
-                      <span className="text-xs font-extrabold uppercase tracking-wider text-sky-700">Gamybos brėžiniai</span>
-                      <h3 className="text-lg font-black text-slate-900">
-                        2. Stiklo brėžiniai į gamybą ({calculation.totalSqm.toFixed(2)} m² • {calculation.finalHoles} skylės)
-                      </h3>
+                {orderPdfMode === 'production' && (
+                  <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4 print-break">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                      <div>
+                        <span className="text-xs font-extrabold uppercase tracking-wider text-sky-700">Gamybos brėžiniai</span>
+                        <h3 className="text-lg font-black text-slate-900">
+                          2. Stiklo brėžiniai į gamybą ({calculation.totalSqm.toFixed(2)} m² • {calculation.finalHoles} skylės)
+                        </h3>
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {calculation.glasses.map((g, idx) => (
-                      <GlassTechnicalDrawingCard
-                        key={idx}
-                        glass={g}
-                        index={idx}
-                        glassThickness={glassThickness}
-                        glassTypeName={activeGlassTypeObj.name}
-                        flipped={flipped}
-                      />
-                    ))}
-                  </div>
-                </section>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {calculation.glasses.map((g, idx) => (
+                        <GlassTechnicalDrawingCard
+                          key={idx}
+                          glass={g}
+                          index={idx}
+                          glassThickness={glassThickness}
+                          glassTypeName={activeGlassTypeObj.name}
+                          flipped={flipped}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                )}
               </div>
             )}
 
@@ -4754,8 +5231,56 @@
                       Perskaičiuojama į € pagal kursą {plnRate.toFixed(4)}
                     </span>
                   </div>
+                  <div className="space-y-2.5">
+                    <input
+                      type="text"
+                      placeholder="Ieškoti pagal pavadinimą arba kodą (pvz. SHL-U, PS-18, FWS...)"
+                      value={pricingSearch}
+                      onChange={(e) => setPricingSearch(e.target.value)}
+                      className="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    />
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        { id: 'all', label: 'Visos' },
+                        { id: 'hinge', label: 'Vyriai' },
+                        { id: 'profile', label: 'Profiliai' },
+                        { id: 'seal', label: 'Tarpinės' },
+                        { id: 'stab', label: 'Stabilizatoriai' },
+                        { id: 'clamp', label: 'Kampukai' },
+                        { id: 'knob', label: 'Rankenėlės' },
+                        { id: 'threshold', label: 'Slenksčiai' },
+                        { id: 'sliding', label: 'Stumdomos' },
+                      ].map((cat) => (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => setPricingCategory(cat.id)}
+                          className={`px-3 py-1.5 rounded-full text-xs font-bold border transition ${
+                            pricingCategory === cat.id
+                              ? 'bg-sky-600 text-white border-sky-600'
+                              : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-sky-300'
+                          }`}
+                        >
+                          {cat.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                    {HARDWARE_CONFIG_LIST.map((hw) => {
+                    {HARDWARE_CONFIG_LIST.filter((hw) => {
+                      const q = pricingSearch.trim().toLowerCase();
+                      if (q && !hw.label.toLowerCase().includes(q) && !hw.key.toLowerCase().includes(q)) return false;
+                      if (pricingCategory === 'all') return true;
+                      if (pricingCategory === 'hinge') return hw.key.startsWith('hinge');
+                      if (pricingCategory === 'profile') return hw.key.startsWith('profile');
+                      if (pricingCategory === 'seal') return hw.key.startsWith('seal');
+                      if (pricingCategory === 'stab') return hw.key.startsWith('stab') || hw.key.startsWith('support');
+                      if (pricingCategory === 'clamp') return hw.key.startsWith('clamp') || hw.key.startsWith('connector');
+                      if (pricingCategory === 'knob') return hw.key.startsWith('knob');
+                      if (pricingCategory === 'threshold') return hw.key.startsWith('thresh');
+                      if (pricingCategory === 'sliding') return hw.key.startsWith('sliding');
+                      return true;
+                    }).map((hw) => {
                       const pKey = hw.photoKey || hw.key;
                       const currentPln = pricing.hardwarePricesPln?.[hw.key] ?? 0;
                       const currentEur = plnToEur(currentPln);
@@ -4828,6 +5353,142 @@
               </div>
             )}
           </main>
+
+          {/* TELEFONO APAČIOS JUOSTA (lg:hidden) */}
+          <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-900 text-white border-t border-slate-700 px-3 py-2.5 shadow-2xl no-print">
+            <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[11px] font-bold text-slate-300 truncate">
+                  {selectedModel.code} • {glassThickness}mm • {activeColorObj.name}
+                </div>
+                <div className="text-base font-black text-emerald-400 leading-tight">
+                  {calculation.grandTotal.toFixed(2)} €
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleSaveProject}
+                  title="Išsaugoti objektą"
+                  className="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white px-3 py-2 rounded-xl text-sm font-bold"
+                >
+                  💾
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('order')}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-extrabold shadow"
+                >
+                  PDF / Užsakymas →
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* MANO OBJEKTAI / KLIENTAI MODALAS */}
+          {projectsModalOpen && (
+            <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+                <div className="p-4 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50">
+                  <div>
+                    <h3 className="text-base font-black text-slate-900">📁 Mano objektai / Klientai ({savedProjects.length})</h3>
+                    <p className="text-xs text-slate-500">Išsaugomi šiame įrenginyje (localStorage)</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setProjectsModalOpen(false)}
+                    className="w-8 h-8 rounded-lg bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-100"
+                  >
+                    ×
+                  </button>
+                </div>
+
+                <div className="p-4 border-b border-slate-100 space-y-3">
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={handleSaveProject}
+                      className="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3 py-2 rounded-xl transition"
+                    >
+                      💾 {activeProjectId ? 'Atnaujinti dabartinį' : 'Išsaugoti dabartinį'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveAsNewProject}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-xl transition"
+                    >
+                      + Išsaugoti kaip naują
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { handleNewMeasurement(); setProjectsModalOpen(false); }}
+                      className="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold px-3 py-2 rounded-xl transition"
+                    >
+                      ✨ Naujas matavimas
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="Ieškoti pagal klientą, adresą ar modelį (pvz. Jonas, M-02...)"
+                    value={projectSearch}
+                    onChange={(e) => setProjectSearch(e.target.value)}
+                    className="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  />
+                </div>
+
+                <div className="p-4 overflow-y-auto space-y-2.5 flex-1">
+                  {savedProjects
+                    .filter((p) => {
+                      const q = projectSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      const mObj = SHOWER_MODELS.find((m) => m.id === p.selectedModelId);
+                      return (
+                        (p.clientName || '').toLowerCase().includes(q) ||
+                        (p.clientAddress || '').toLowerCase().includes(q) ||
+                        (mObj?.code || '').toLowerCase().includes(q) ||
+                        (mObj?.name || '').toLowerCase().includes(q)
+                      );
+                    })
+                    .map((p) => {
+                      const mObj = SHOWER_MODELS.find((m) => m.id === p.selectedModelId);
+                      const isCur = p.id === activeProjectId;
+                      return (
+                        <div key={p.id} className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 ${isCur ? 'border-sky-500 bg-sky-50/40' : 'border-slate-200 bg-white'}`}>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-extrabold px-2 py-0.5 rounded bg-slate-100 text-slate-700">{mObj?.code || 'D2D'}</span>
+                              <span className="font-bold text-sm text-slate-900 truncate">{p.clientName || 'Be kliento vardo'}</span>
+                              {isCur && <span className="text-[10px] font-bold text-sky-700 bg-sky-100 px-1.5 py-0.5 rounded">Aktyvus</span>}
+                            </div>
+                            <div className="text-xs text-slate-500 mt-0.5">
+                              {p.clientAddress ? `${p.clientAddress} • ` : ''}
+                              {p.dims?.widthA || ''}×{p.dims?.height || ''} mm •{' '}
+                              <strong className="text-emerald-700">{Number(p.grandTotal || 0).toFixed(2)} €</strong>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <button type="button" onClick={() => handleLoadProject(p)} className="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg">
+                              Atidaryti
+                            </button>
+                            <button type="button" onClick={() => handleDuplicateProject(p)} className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-2.5 py-1.5 rounded-lg">
+                              Dubliuoti
+                            </button>
+                            <button type="button" onClick={() => handleDeleteProject(p.id)} className="bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold px-2.5 py-1.5 rounded-lg">
+                              Šalinti
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  {savedProjects.length === 0 && (
+                    <div className="text-center text-xs text-slate-500 py-8">
+                      Išsaugotų objektų dar nėra. Paspauskite „Išsaugoti dabartinį“.
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       );
     }
