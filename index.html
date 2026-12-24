@@ -1687,8 +1687,37 @@
       return groups;
     };
 
-    const GlassTechnicalDrawingCard = ({ glass, index, glassThickness, glassTypeName, flipped = false }) => {
+    const PROJECT_STATUSES = [
+      { id: 'measured', label: 'Išmatuota', badge: '🟡 Išmatuota', cls: 'bg-amber-50 text-amber-800 border-amber-300' },
+      { id: 'quoted', label: 'Pasiūlyta', badge: '🔵 Pasiūlyta', cls: 'bg-sky-50 text-sky-800 border-sky-300' },
+      { id: 'production', label: 'Gamyboje', badge: '🟢 Gamyboje', cls: 'bg-emerald-50 text-emerald-800 border-emerald-300' },
+      { id: 'installed', label: 'Sumontuota', badge: '✅ Sumontuota', cls: 'bg-slate-100 text-slate-800 border-slate-300' },
+    ];
+
+    const GlassTechnicalDrawingCard = ({ glass, index, glassThickness, glassTypeName, flipped = false, measurement = null, model = null }) => {
       const groups = parseGlassHoleGroups(glass, flipped);
+      const leftWallProf = measurement ? calcLaserWallProfile(measurement.leftTop, measurement.leftMid, measurement.leftBot) : null;
+      const rightWallProf = measurement ? calcLaserWallProfile(measurement.rightTop, measurement.rightMid, measurement.rightBot) : null;
+      const floorProf = measurement ? calcLaserFloorProfile(measurement.floorLeft, measurement.floorMid, measurement.floorRight) : null;
+      const cadNotes = [];
+      if (leftWallProf?.hasData && (Math.abs(leftWallProf.tiltMm) > 0 || Math.abs(leftWallProf.midBowMm) > 0)) {
+        cadNotes.push(
+          `Kairė siena: posvyris ${leftWallProf.tiltMm > 0 ? '+' : ''}${leftWallProf.tiltMm} mm` +
+          (Math.abs(leftWallProf.midBowMm) > 0 ? ` (vid. ${leftWallProf.midBowMm > 0 ? '+' : ''}${leftWallProf.midBowMm} mm)` : '')
+        );
+      }
+      if (rightWallProf?.hasData && (Math.abs(rightWallProf.tiltMm) > 0 || Math.abs(rightWallProf.midBowMm) > 0)) {
+        cadNotes.push(
+          `Dešinė siena: posvyris ${rightWallProf.tiltMm > 0 ? '+' : ''}${rightWallProf.tiltMm} mm` +
+          (Math.abs(rightWallProf.midBowMm) > 0 ? ` (vid. ${rightWallProf.midBowMm > 0 ? '+' : ''}${rightWallProf.midBowMm} mm)` : '')
+        );
+      }
+      if (floorProf?.hasData && (Math.abs(floorProf.slopeMm) > 0 || Math.abs(floorProf.midDipMm) > 0)) {
+        cadNotes.push(
+          `Grindys: nuolydis ${floorProf.slopeMm > 0 ? '+' : ''}${floorProf.slopeMm} mm` +
+          (Math.abs(floorProf.midDipMm) > 0 ? ` (vid. ${floorProf.midDipMm > 0 ? '+' : ''}${floorProf.midDipMm} mm)` : '')
+        );
+      }
       const w = Math.max(100, Number(glass.width) || 600);
       const h = Math.max(200, Number(glass.height) || 2000);
       // Proportional glass box inside CAD SVG (viewBox 0 0 320 295)
@@ -1981,6 +2010,14 @@
               {glass.machining && (
                 <div className="bg-amber-50/60 border border-amber-200 rounded-xl p-2 text-[11px] text-slate-700 leading-relaxed">
                   <strong className="text-amber-900">Apdirbimas:</strong> {glass.machining}
+                </div>
+              )}
+              {cadNotes.length > 0 && (
+                <div className="bg-rose-50 border border-rose-200 rounded-xl p-2 text-[11px] text-rose-900 space-y-0.5">
+                  <div className="font-extrabold">⚠️ Sienų / grindų pastabos ({model?.code || 'matavimas'}):</div>
+                  {cadNotes.map((note, idx) => (
+                    <div key={idx}>• {note}</div>
+                  ))}
                 </div>
               )}
               <div className="text-[10.5px] text-slate-500">
@@ -2872,6 +2909,9 @@
       });
       const [pricingSearch, setPricingSearch] = useState('');
       const [pricingCategory, setPricingCategory] = useState('all');
+      const [projectStatus, setProjectStatus] = useState('measured');
+      const [statusFilter, setStatusFilter] = useState('all');
+      const [additionalCabins, setAdditionalCabins] = useState([]);
 
       const [teamPin, setTeamPin] = useState(() => {
         try { return localStorage.getItem('d2d_team_pin') || ''; } catch { return ''; }
@@ -2953,6 +2993,14 @@
         setPricing((prev) => {
           const next = typeof updater === 'function' ? updater(prev) : updater;
           try { localStorage.setItem('d2d_pricing_pln_v1', JSON.stringify(next)); } catch {}
+          if (supabaseClient && isCloudUnlocked) {
+            supabaseClient
+              .from('app_settings')
+              .upsert({ key: 'pricing_v1', value: next, updated_at: new Date().toISOString() })
+              .then(({ error }) => {
+                if (error) console.error('Cloud pricing upsert error:', error);
+              });
+          }
           return next;
         });
       };
@@ -3483,6 +3531,7 @@
           const cloudList = (data || []).map((row) => ({
             ...(row.data || {}),
             id: row.id,
+            status: row.status || row.data?.status || 'measured',
             updatedAt: row.updated_at || row.data?.updatedAt,
             ownerEmail: row.owner_email || row.data?.ownerEmail || '',
           }));
@@ -3494,9 +3543,41 @@
         }
       };
 
+      const syncPricingFromCloud = async (clientOverride = null) => {
+        const client = clientOverride || supabaseClient;
+        if (!client) return;
+        try {
+          const { data, error } = await client
+            .from('app_settings')
+            .select('value')
+            .eq('key', 'pricing_v1')
+            .maybeSingle();
+          if (error) throw error;
+          if (data?.value && typeof data.value === 'object') {
+            setPricing((prev) => {
+              const merged = {
+                ...DEFAULT_PRICING,
+                ...prev,
+                ...data.value,
+                markupPercent: 0,
+                glassPerSqm: { ...DEFAULT_PRICING.glassPerSqm, ...(data.value.glassPerSqm || {}) },
+                hardwarePricesPln: { ...DEFAULT_PRICING.hardwarePricesPln, ...(data.value.hardwarePricesPln || {}) },
+                hardwareUrls: { ...DEFAULT_PRICING.hardwareUrls, ...(data.value.hardwareUrls || {}) },
+                deductions: { ...DEFAULT_PRICING.deductions, ...(data.value.deductions || {}) },
+              };
+              try { localStorage.setItem('d2d_pricing_pln_v1', JSON.stringify(merged)); } catch {}
+              return merged;
+            });
+          }
+        } catch (err) {
+          console.error('Cloud pricing sync error:', err);
+        }
+      };
+
       useEffect(() => {
         if (supabaseClient && isCloudUnlocked) {
           syncProjectsFromCloud(supabaseClient);
+          syncPricingFromCloud(supabaseClient);
         }
       }, [supabaseClient, isCloudUnlocked]);
 
@@ -3510,6 +3591,7 @@
             client_name: payload.clientName || '',
             client_address: payload.clientAddress || '',
             model_id: payload.selectedModelId || '',
+            status: payload.status || 'measured',
             grand_total: Number(payload.grandTotal || 0),
             data: payload,
             updated_at: payload.updatedAt,
@@ -3559,10 +3641,57 @@
         setCloudSyncStatus('idle');
       };
 
+      const additionalCabinsTotal = additionalCabins.reduce((sum, c) => sum + Number(c.grandTotal || 0), 0);
+      const combinedGrandTotal = calculation.grandTotal + additionalCabinsTotal;
+
+      const handleAddAdditionalCabin = () => {
+        const dimsLabel = `${dims.widthA || ''}${dims.widthB ? ` × ${dims.widthB}` : ''} × ${dims.height || ''} mm`;
+        const entry = {
+          id: `cab_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          modelId: selectedModel.id,
+          modelCode: selectedModel.code,
+          modelName: selectedModel.name,
+          sideLabel: flipped ? 'Dešinė R' : 'Kairė L',
+          dimsLabel,
+          glassLabel: `${glassThickness} mm (${activeGlassTypeObj?.name || ''})`,
+          colorLabel: activeColorObj.name,
+          grandTotal: Number(calculation.grandTotal.toFixed(2)),
+          glasses: calculation.glasses.map((g) => ({
+            name: g.name,
+            width: g.width,
+            height: g.height,
+            sqm: Number(g.sqm.toFixed(2)),
+          })),
+        };
+        setAdditionalCabins((prev) => [...prev, entry]);
+      };
+
+      const handleRemoveAdditionalCabin = (id) => {
+        setAdditionalCabins((prev) => prev.filter((c) => c.id !== id));
+      };
+
+      const handleUpdateProjectStatus = (id, nextStatus) => {
+        const updatedAt = new Date().toISOString();
+        let updatedProj = null;
+        const nextList = savedProjects.map((p) => {
+          if (p.id !== id) return p;
+          updatedProj = { ...p, status: nextStatus, updatedAt };
+          return updatedProj;
+        });
+        persistProjects(nextList);
+        if (activeProjectId === id) {
+          setProjectStatus(nextStatus);
+        }
+        if (updatedProj) {
+          upsertProjectToCloud(updatedProj);
+        }
+      };
+
       const buildCurrentProjectPayload = (idOverride = null) => ({
         id: idOverride || activeProjectId || `proj_${Date.now()}`,
         updatedAt: new Date().toISOString(),
         ownerEmail: teamUser || '',
+        status: projectStatus || 'measured',
         selectedModelId,
         dims,
         flipped,
@@ -3593,6 +3722,7 @@
         clientNotes,
         measurement: currentMeasurement,
         sitePhotos,
+        additionalCabins,
         pricingSnapshot: loadedPricingSnapshot || {
           savedAt: new Date().toISOString(),
           plnRate,
@@ -3607,7 +3737,7 @@
             hardwarePricesPln: pricing.hardwarePricesPln,
           },
         },
-        grandTotal: calculation.grandTotal,
+        grandTotal: combinedGrandTotal,
       });
 
       const handleSaveProject = () => {
@@ -3632,6 +3762,8 @@
       const handleNewMeasurement = () => {
         setActiveProjectId(null);
         setLoadedPricingSnapshot(null);
+        setProjectStatus('measured');
+        setAdditionalCabins([]);
         setClientName('');
         setClientAddress('');
         setClientNotes('');
@@ -3646,6 +3778,8 @@
         if (!proj) return;
         setActiveProjectId(proj.id);
         setLoadedPricingSnapshot(proj.pricingSnapshot || null);
+        setProjectStatus(proj.status || 'measured');
+        setAdditionalCabins(Array.isArray(proj.additionalCabins) ? proj.additionalCabins : []);
         if (proj.selectedModelId) setSelectedModelId(proj.selectedModelId);
         if (proj.dims) setDims(proj.dims);
         setFlipped(Boolean(proj.flipped));
@@ -3749,6 +3883,13 @@
       };
 
       const getWhatsAppUrl = () => {
+        const extraLines = additionalCabins.length > 0
+          ? [
+              `• Papildomos kabinos (${additionalCabins.length}):`,
+              ...additionalCabins.map((c, idx) => `  ${idx + 1}. ${c.modelCode} (${c.dimsLabel}, ${c.glassLabel}, ${c.colorLabel}) — ${Number(c.grandTotal).toFixed(2)} €`),
+              `• BENDRA VISŲ KABINŲ SUMA: ${combinedGrandTotal.toFixed(2)} €`,
+            ]
+          : [];
         const text = [
           `Sveiki${clientName ? `, ${clientName}` : ''}!`,
           `Siunčiu dušo kabinos pasiūlymą:`,
@@ -3756,7 +3897,8 @@
           `• Matmenys: ${dims.widthA || ''}${dims.widthB ? ` × ${dims.widthB}` : ''} × ${dims.height || ''} mm`,
           `• Stiklas: ${glassThickness} mm (${activeGlassTypeObj?.name})`,
           `• Furnitūra: ${activeColorObj.name}`,
-          `• Galutinė kaina su darbais: ${calculation.grandTotal.toFixed(2)} €`,
+          `• Kaina su darbais: ${calculation.grandTotal.toFixed(2)} €`,
+          ...extraLines,
           clientAddress ? `• Adresas: ${clientAddress}` : null,
           clientNotes ? `• Pastabos: ${clientNotes}` : null,
         ].filter(Boolean).join('\n');
@@ -5002,9 +5144,61 @@
                           </div>
                         )}
                         <div className="border-t border-slate-700 pt-2.5 mt-2 flex items-baseline justify-between">
-                          <span className="text-sm font-bold uppercase tracking-wide text-slate-200">Galutinė suma klientui</span>
+                          <span className="text-sm font-bold uppercase tracking-wide text-slate-200">
+                            {additionalCabins.length > 0 ? 'Šios kabinos suma' : 'Galutinė suma klientui'}
+                          </span>
                           <span className="text-2xl font-black text-emerald-400">{calculation.grandTotal.toFixed(2)} €</span>
                         </div>
+                        {additionalCabins.length > 0 && (
+                          <div className="border-t border-slate-700 pt-2 mt-2 flex items-baseline justify-between">
+                            <span className="text-xs font-extrabold uppercase tracking-wide text-sky-300">
+                              Bendra suma ({additionalCabins.length + 1} kabinos)
+                            </span>
+                            <span className="text-xl font-black text-sky-300">{combinedGrandTotal.toFixed(2)} €</span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="bg-sky-50/70 border border-sky-200 rounded-xl p-2.5 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-slate-700">
+                            🚿 Kitos šio kliento kabinos ({additionalCabins.length})
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleAddAdditionalCabin}
+                            className="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg transition"
+                          >
+                            + Pridėti dar vieną kabiną šiam klientui
+                          </button>
+                        </div>
+                        {additionalCabins.length > 0 && (
+                          <div className="space-y-1.5">
+                            {additionalCabins.map((cab, idx) => (
+                              <div key={cab.id} className="flex items-center justify-between gap-2 bg-white border border-sky-200 rounded-lg px-2.5 py-1.5 text-xs">
+                                <div className="min-w-0">
+                                  <div className="font-bold text-slate-800 truncate">
+                                    {idx + 1}. {cab.modelCode} – {cab.modelName} ({cab.sideLabel})
+                                  </div>
+                                  <div className="text-[11px] text-slate-500 truncate">
+                                    {cab.dimsLabel} • {cab.glassLabel} • {cab.colorLabel}
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <span className="font-black text-emerald-700">{Number(cab.grandTotal).toFixed(2)} €</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveAdditionalCabin(cab.id)}
+                                    className="w-5 h-5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold flex items-center justify-center"
+                                    title="Pašalinti kabiną"
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
 
                       <div className="space-y-2.5 pt-1">
@@ -5061,13 +5255,25 @@
                           {supplierCopied ? '✓ Tiekėjui nukop.!' : '📋 Tiekėjui'}
                         </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={handleSaveProject}
-                        className="w-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm transition"
-                      >
-                        💾 {activeProjectId ? 'Atnaujinti išsaugotą objektą' : 'Išsaugoti objektą'}
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <select
+                          value={projectStatus}
+                          onChange={(e) => setProjectStatus(e.target.value)}
+                          className="bg-slate-50 border border-slate-300 text-slate-800 font-bold text-xs rounded-xl px-2.5 py-2.5 shrink-0"
+                          title="Objekto būsena"
+                        >
+                          {PROJECT_STATUSES.map((st) => (
+                            <option key={st.id} value={st.id}>{st.badge}</option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={handleSaveProject}
+                          className="flex-1 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm transition"
+                        >
+                          💾 {activeProjectId ? 'Atnaujinti išsaugotą objektą' : 'Išsaugoti objektą'}
+                        </button>
+                      </div>
                     </section>
                   </div>
                 </div>
@@ -5158,14 +5364,43 @@
                               </div>
                             )}
                           </div>
-                          <div className="bg-slate-900 text-white rounded-xl p-4 flex items-baseline justify-between mt-2">
-                            <span className="text-xs font-bold uppercase tracking-wide text-slate-300">
-                              Galutinė kaina {pricing.includeVat ? '(su PVM)' : ''}
-                            </span>
-                            <span className="text-2xl font-black text-emerald-400">{calculation.grandTotal.toFixed(2)} €</span>
+                          <div className="bg-slate-900 text-white rounded-xl p-4 space-y-1.5 mt-2">
+                            <div className="flex items-baseline justify-between">
+                              <span className="text-xs font-bold uppercase tracking-wide text-slate-300">
+                                {additionalCabins.length > 0 ? 'Šios kabinos kaina' : `Galutinė kaina ${pricing.includeVat ? '(su PVM)' : ''}`}
+                              </span>
+                              <span className="text-2xl font-black text-emerald-400">{calculation.grandTotal.toFixed(2)} €</span>
+                            </div>
+                            {additionalCabins.length > 0 && (
+                              <div className="border-t border-slate-700 pt-1.5 flex items-baseline justify-between">
+                                <span className="text-xs font-extrabold uppercase tracking-wide text-sky-300">
+                                  Bendra kaina ({additionalCabins.length + 1} kabinos)
+                                </span>
+                                <span className="text-xl font-black text-sky-300">{combinedGrandTotal.toFixed(2)} €</span>
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>
+
+                      {additionalCabins.length > 0 && (
+                        <div className="bg-sky-50/60 border border-sky-200 rounded-2xl p-4 space-y-2 break-inside-avoid">
+                          <h3 className="text-xs font-extrabold uppercase tracking-wider text-sky-900">
+                            Papildomos šio kliento kabinos ({additionalCabins.length})
+                          </h3>
+                          <div className="divide-y divide-sky-200/70">
+                            {additionalCabins.map((cab, idx) => (
+                              <div key={cab.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div>
+                                  <strong className="text-slate-900">{idx + 1}. {cab.modelCode} – {cab.modelName} ({cab.sideLabel})</strong>
+                                  <span className="text-slate-600 ml-2">{cab.dimsLabel} • {cab.glassLabel} • {cab.colorLabel}</span>
+                                </div>
+                                <strong className="text-emerald-700">{Number(cab.grandTotal).toFixed(2)} €</strong>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
                       {sitePhotos.length > 0 && (
                         <div className="space-y-2 break-inside-avoid">
@@ -5257,9 +5492,34 @@
                           glassThickness={glassThickness}
                           glassTypeName={activeGlassTypeObj.name}
                           flipped={flipped}
+                          measurement={currentMeasurement}
+                          model={selectedModel}
                         />
                       ))}
                     </div>
+
+                    {additionalCabins.length > 0 && (
+                      <div className="border-t border-slate-200 pt-4 space-y-2 break-inside-avoid">
+                        <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                          Kitos šio užsakymo kabinos ({additionalCabins.length})
+                        </h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {additionalCabins.map((cab, idx) => (
+                            <div key={cab.id} className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1">
+                              <div className="font-extrabold text-slate-900">
+                                {idx + 1}. {cab.modelCode} – {cab.modelName} ({cab.sideLabel})
+                              </div>
+                              <div className="text-slate-600">{cab.dimsLabel} • {cab.glassLabel} • {cab.colorLabel}</div>
+                              {Array.isArray(cab.glasses) && cab.glasses.length > 0 && (
+                                <div className="text-[11px] text-slate-500">
+                                  Stiklai: {cab.glasses.map((g) => `${g.name} ${g.height}×${g.width}`).join(', ')}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </section>
                 )}
               </div>
@@ -5268,6 +5528,17 @@
             {activeTab === 'pricing' && (
               /* KAINYNO IR NUSTATYMŲ SKIRTUKAS */
               <div className="max-w-4xl mx-auto space-y-6">
+                <div className={`rounded-2xl border px-4 py-2.5 text-xs font-bold flex flex-wrap items-center justify-between gap-2 ${
+                  isCloudUnlocked
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-slate-100 border-slate-200 text-slate-600'
+                }`}>
+                  <span>
+                    {isCloudUnlocked
+                      ? '☁️ Kainynas sinchronizuojamas debesyje — visi pakeitimai automatiškai matomi kituose įrenginiuose.'
+                      : '💾 Kainynas saugomas tik šiame įrenginyje — suveskite 🔑 PIN, kad kainos sinchronizuotųsi su komanda.'}
+                  </span>
+                </div>
                 <section className="bg-white rounded-2xl border-2 border-emerald-200 p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
                   <div>
                     <h2 className="text-base font-bold text-slate-900">Tiesioginis valiutos kursas (EUR ↔ PLN)</h2>
@@ -5621,11 +5892,38 @@
                     onChange={(e) => setProjectSearch(e.target.value)}
                     className="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500"
                   />
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setStatusFilter('all')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                        statusFilter === 'all' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      Visos ({savedProjects.length})
+                    </button>
+                    {PROJECT_STATUSES.map((st) => {
+                      const cnt = savedProjects.filter((p) => (p.status || 'measured') === st.id).length;
+                      return (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => setStatusFilter(st.id)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                            statusFilter === st.id ? 'bg-slate-900 text-white border-slate-900' : `${st.cls} hover:opacity-90`
+                          }`}
+                        >
+                          {st.badge} ({cnt})
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div className="p-4 overflow-y-auto space-y-2.5 flex-1">
                   {savedProjects
                     .filter((p) => {
+                      if (statusFilter !== 'all' && (p.status || 'measured') !== statusFilter) return false;
                       const q = projectSearch.trim().toLowerCase();
                       if (!q) return true;
                       const mObj = SHOWER_MODELS.find((m) => m.id === p.selectedModelId);
@@ -5639,12 +5937,19 @@
                     .map((p) => {
                       const mObj = SHOWER_MODELS.find((m) => m.id === p.selectedModelId);
                       const isCur = p.id === activeProjectId;
+                      const stObj = PROJECT_STATUSES.find((s) => s.id === (p.status || 'measured')) || PROJECT_STATUSES[0];
                       return (
                         <div key={p.id} className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 ${isCur ? 'border-sky-500 bg-sky-50/40' : 'border-slate-200 bg-white'}`}>
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <span className="text-xs font-extrabold px-2 py-0.5 rounded bg-slate-100 text-slate-700">{mObj?.code || 'D2D'}</span>
                               <span className="font-bold text-sm text-slate-900 truncate">{p.clientName || 'Be kliento vardo'}</span>
+                              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${stObj.cls}`}>{stObj.badge}</span>
+                              {Array.isArray(p.additionalCabins) && p.additionalCabins.length > 0 && (
+                                <span className="text-[10px] font-bold text-sky-700 bg-sky-50 border border-sky-200 px-1.5 py-0.5 rounded">
+                                  +{p.additionalCabins.length} kab.
+                                </span>
+                              )}
                               {isCur && <span className="text-[10px] font-bold text-sky-700 bg-sky-100 px-1.5 py-0.5 rounded">Aktyvus</span>}
                             </div>
                             <div className="text-xs text-slate-500 mt-0.5">
@@ -5654,7 +5959,17 @@
                               {p.ownerEmail ? ` • 👤 ${p.ownerEmail.split('@')[0]}` : ''}
                             </div>
                           </div>
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <select
+                              value={p.status || 'measured'}
+                              onChange={(e) => handleUpdateProjectStatus(p.id, e.target.value)}
+                              className="text-[11px] font-bold bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-slate-700"
+                              title="Keisti būseną"
+                            >
+                              {PROJECT_STATUSES.map((st) => (
+                                <option key={st.id} value={st.id}>{st.badge}</option>
+                              ))}
+                            </select>
                             <button type="button" onClick={() => handleLoadProject(p)} className="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg">
                               Atidaryti
                             </button>
