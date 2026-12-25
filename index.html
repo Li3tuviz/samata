@@ -5965,12 +5965,6 @@
                               <span className="text-slate-500">Furnitūros spalva:</span>
                               <strong className="text-slate-900">{activeColorObj.name}</strong>
                             </div>
-                            {selectedModel.hasThresholdOption && (
-                              <div className="flex justify-between py-1 border-b border-slate-200/70">
-                                <span className="text-slate-500">Slenkstis:</span>
-                                <strong className="text-slate-900">{includeThreshold ? 'Su slenksčiu PS-60AL' : 'Be slenksčio'}</strong>
-                              </div>
-                            )}
                             {clientPhone && (
                               <div className="flex justify-between py-1 border-b border-slate-200/70">
                                 <span className="text-slate-500">Telefonas:</span>
@@ -6057,12 +6051,6 @@
                                         <span className="text-slate-500">Furnitūros spalva:</span>
                                         <strong className="text-slate-900">{cab.colorLabel}</strong>
                                       </div>
-                                      {cabModel.hasThresholdOption && cab.config?.includeThreshold !== undefined && (
-                                        <div className="flex justify-between py-1 border-b border-slate-200/70">
-                                          <span className="text-slate-500">Slenkstis:</span>
-                                          <strong className="text-slate-900">{cab.config.includeThreshold ? 'Su slenksčiu PS-60AL' : 'Be slenksčio'}</strong>
-                                        </div>
-                                      )}
                                     </div>
                                     <div className="bg-slate-900 text-white rounded-xl p-3.5 flex items-baseline justify-between">
                                       <span className="text-xs font-bold uppercase tracking-wide text-slate-300">Kabinos #{idx + 2} kaina</span>
