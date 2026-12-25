@@ -459,9 +459,9 @@
           const kLabel = 'SF-04S';
           return [
             { name: 'Stabilus stiklas A', width: fixed1W, height: fixedH, holes: 0, holeDetails: [], machining: 'Be skylių — U profilis prie sienos ir grindų' },
-            { name: 'Stumdomos durys A', width: door1W, height: doorH, holes: 3, holeDetails: ['2× Ø18 mm ratukams', `1× Ø10 mm rankenėlei ${kLabel} (1000 mm)`], machining: `2× Ø18 mm ratukams + 1× Ø10 mm rankenėlei ${kLabel} (1000 mm)` },
+            { name: 'Stumdomos durys A', width: door1W, height: doorH, holes: 3, holeDetails: ['2× Ø18 mm ratukams', `1× Ø50 mm rankenėlei ${kLabel} (1000 mm)`], machining: `2× Ø18 mm ratukams + 1× Ø50 mm rankenėlei ${kLabel} (1000 mm)` },
             { name: 'Stabilus stiklas B', width: fixed2W, height: fixedH, holes: 0, holeDetails: [], machining: 'Be skylių — U profilis prie sienos ir grindų' },
-            { name: 'Stumdomos durys B', width: door2W, height: doorH, holes: 3, holeDetails: ['2× Ø18 mm ratukams', `1× Ø10 mm rankenėlei ${kLabel} (1000 mm)`], machining: `2× Ø18 mm ratukams + 1× Ø10 mm rankenėlei ${kLabel} (1000 mm)` },
+            { name: 'Stumdomos durys B', width: door2W, height: doorH, holes: 3, holeDetails: ['2× Ø18 mm ratukams', `1× Ø50 mm rankenėlei ${kLabel} (1000 mm)`], machining: `2× Ø18 mm ratukams + 1× Ø50 mm rankenėlei ${kLabel} (1000 mm)` },
           ];
         },
         getHardware: (hardwareColor, dims, opts = {}, glasses = [], flipped = false) => {
@@ -821,7 +821,7 @@
           const kLabel = 'SF-04S';
           return [
             { name: 'Priekinis stabilus stiklas', width: frontFixedW, height: fixedH, holes: 2, holeDetails: ['2× Ø18 mm skylės stumdomos sistemos karčiai'], machining: '2× Ø18 mm skylės stumdomos sistemos karčiai | U profilis' },
-            { name: 'Stumdomos durys (kabinos viduje)', width: doorW, height: doorH, holes: 3, holeDetails: ['2× Ø18 mm ratukams', `1× Ø10 mm rankenėlei ${kLabel} (1000 mm)`], machining: `2× Ø18 mm ratukams + 1× Ø10 mm rankenėlei ${kLabel} (1000 mm)` },
+            { name: 'Stumdomos durys (kabinos viduje)', width: doorW, height: doorH, holes: 3, holeDetails: ['2× Ø18 mm ratukams', `1× Ø50 mm rankenėlei ${kLabel} (1000 mm)`], machining: `2× Ø18 mm ratukams + 1× Ø50 mm rankenėlei ${kLabel} (1000 mm)` },
             { name: 'Šoninis stabilus stiklas', width: sideFixedW, height: fixedH, holes: 1, holeDetails: ['1× Ø12 mm jungčiai OF-WS-4Q'], machining: '1× Ø12 mm jungčiai OF-WS-4Q | U profilis prie sienos ir grindų' },
           ];
         },
@@ -1049,7 +1049,7 @@
           const kLabel = 'SF-04S';
           return [
             { name: 'Stabilus stiklas (nišoje)', width: fixedW, height: fixedH, holes: 2, holeDetails: ['2× Ø18 mm skylės bėgelio karčiai'], machining: '2× Ø18 mm skylės bėgelio karčiai | U profilis prie sienos ir grindų' },
-            { name: 'Stumdomos durys (nišoje)', width: doorW, height: doorH, holes: 3, holeDetails: ['2× Ø18 mm ratukams', `1× Ø10 mm rankenėlei ${kLabel} (1000 mm)`], machining: `2× Ø18 mm ratukams + 1× Ø10 mm rankenėlei ${kLabel} (1000 mm)` },
+            { name: 'Stumdomos durys (nišoje)', width: doorW, height: doorH, holes: 3, holeDetails: ['2× Ø18 mm ratukams', `1× Ø50 mm rankenėlei ${kLabel} (1000 mm)`], machining: `2× Ø18 mm ratukams + 1× Ø50 mm rankenėlei ${kLabel} (1000 mm)` },
           ];
         },
         getHardware: (hardwareColor, dims, opts = {}, glasses = [], flipped = false) => {
@@ -1949,7 +1949,7 @@
 
                     return (
                       <g key={gIdx}>
-                        <circle cx={kx} cy={ky} r="3.2" fill="#ffffff" stroke="#0f172a" strokeWidth="1.3" />
+                        <circle cx={kx} cy={ky} r={grp.dia === 'Ø50' ? '5.5' : '3.2'} fill="#ffffff" stroke="#0f172a" strokeWidth="1.3" />
                         <line x1={kx - 4.5} y1={ky} x2={kx + 4.5} y2={ky} stroke="#64748b" strokeWidth="0.6" />
                         <line x1={kx} y1={ky - 4.5} x2={kx} y2={ky + 4.5} stroke="#64748b" strokeWidth="0.6" />
                         <DimLineV x={dimX} y1={ky} y2={ry2} extX1={kx} extX2={edgeX} label={grp.botMm} color="#0369a1" textSide={tSide} />
