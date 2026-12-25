@@ -3143,15 +3143,83 @@
         }
       };
 
+      const SIDE_GLASS_PAIRS_BY_MODEL = {
+        corner_sliding_2: [[0, 1], [2, 3]],
+        corner_infill_door: [[0, 1]],
+        u_shape_infill_door: [[0, 1], [2, 3]],
+        sliding_two_fixed: [[0, 1]],
+        niche_hinged: [[0, 1]],
+        niche_sliding: [[0, 1]],
+      };
+
+      const getGlassPartnerInfo = (modelId, idx, baseGlasses = []) => {
+        const pairs = SIDE_GLASS_PAIRS_BY_MODEL[modelId] || [];
+        const pair = pairs.find(([a, b]) => a === idx || b === idx);
+        if (pair) {
+          const [a, b] = pair;
+          const partnerIdx = idx === a ? b : a;
+          const baseSum = (Number(baseGlasses[a]?.width) || 0) + (Number(baseGlasses[b]?.width) || 0);
+          const maxAllowed = Math.max(100, baseSum - 100);
+          return { partnerIdx, baseSum, maxAllowed };
+        }
+        const soloMax = Number(baseGlasses[idx]?.width) || 2000;
+        return { partnerIdx: null, baseSum: soloMax, maxAllowed: soloMax };
+      };
+
       const handleGlassOverride = (idx, field, val) => {
+        if (val === '') {
+          setCustomGlassOverrides((prev) => ({
+            ...prev,
+            [idx]: { ...(prev[idx] || {}), [field]: '' },
+          }));
+          return;
+        }
         const parsed = parseInt(val, 10);
+        if (isNaN(parsed)) return;
+
+        if (field === 'width') {
+          const baseList = calculation?.baseGlasses || [];
+          const { partnerIdx, baseSum, maxAllowed } = getGlassPartnerInfo(selectedModel.id, idx, baseList);
+          const clamped = Math.min(Math.max(0, parsed), maxAllowed);
+          setCustomGlassOverrides((prev) => {
+            const next = {
+              ...prev,
+              [idx]: { ...(prev[idx] || {}), width: clamped },
+            };
+            if (partnerIdx != null && clamped >= 100 && baseSum > 0) {
+              next[partnerIdx] = {
+                ...(prev[partnerIdx] || {}),
+                width: Math.max(100, baseSum - clamped),
+              };
+            }
+            return next;
+          });
+          return;
+        }
+
         setCustomGlassOverrides((prev) => ({
           ...prev,
           [idx]: {
             ...(prev[idx] || {}),
-            [field]: isNaN(parsed) ? '' : Math.max(0, parsed),
+            [field]: Math.max(0, parsed),
           },
         }));
+      };
+
+      const handleGlassBlur = (idx, field) => {
+        setCustomGlassOverrides((prev) => {
+          const cur = prev[idx];
+          if (!cur || cur[field] !== '') return prev;
+          const nextIdx = { ...cur };
+          delete nextIdx[field];
+          const next = { ...prev };
+          if (Object.keys(nextIdx).length === 0) {
+            delete next[idx];
+          } else {
+            next[idx] = nextIdx;
+          }
+          return next;
+        });
       };
 
       const resetGlassOverride = (idx) => {
@@ -3536,7 +3604,7 @@
         const grandTotal = subtotal + vatAmount;
 
         return {
-          glasses, totalSqm, autoHoles, finalHoles, glassSqmRate, glassCost, holesCost,
+          baseGlasses, glasses, totalSqm, autoHoles, finalHoles, glassSqmRate, glassCost, holesCost,
           hardwareDetailed, hardwareCost, hardwareCostPln, materialsRaw, markupAmount, workCost, subtotal, vatAmount, grandTotal,
         };
       };
@@ -4876,50 +4944,76 @@
                           </label>
                         </div>
                         <div className="space-y-2">
-                          {calculation.glasses.map((g, idx) => (
-                            <div key={idx} className="bg-white border border-amber-200/80 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                              <span className="font-bold text-slate-800">{g.name}</span>
-                              <div className="flex flex-wrap items-center gap-2">
-                                <label className="flex items-center gap-1 text-slate-600">
-                                  Plotis:
-                                  <input
-                                    type="number"
-                                    value={g.width}
-                                    onChange={(e) => handleGlassOverride(idx, 'width', e.target.value)}
-                                    className="w-20 border border-slate-300 rounded px-2 py-1 font-bold text-slate-900"
-                                  />
-                                </label>
-                                <label className="flex items-center gap-1 text-slate-600">
-                                  Aukštis:
-                                  <input
-                                    type="number"
-                                    value={g.height}
-                                    onChange={(e) => handleGlassOverride(idx, 'height', e.target.value)}
-                                    className="w-20 border border-slate-300 rounded px-2 py-1 font-bold text-slate-900"
-                                  />
-                                </label>
-                                <label className="flex items-center gap-1 text-slate-600">
-                                  Skylės:
-                                  <input
-                                    type="number"
-                                    value={g.holes}
-                                    onChange={(e) => handleGlassOverride(idx, 'holes', e.target.value)}
-                                    className="w-14 border border-slate-300 rounded px-2 py-1 font-bold text-slate-900"
-                                  />
-                                </label>
-                                {g.isCustomized && (
-                                  <button
-                                    type="button"
-                                    onClick={() => resetGlassOverride(idx)}
-                                    className="text-[11px] font-bold text-rose-600 hover:underline"
-                                  >
-                                    ↺
-                                  </button>
-                                )}
+                          {calculation.glasses.map((g, idx) => {
+                            const gOv = customGlassOverrides[idx] || {};
+                            const { maxAllowed } = getGlassPartnerInfo(selectedModel.id, idx, calculation.baseGlasses || []);
+                            const widthVal = gOv.width !== undefined ? gOv.width : g.width;
+                            const heightVal = gOv.height !== undefined ? gOv.height : g.height;
+                            const holesVal = gOv.holes !== undefined ? gOv.holes : g.holes;
+                            return (
+                              <div key={idx} className="bg-white border border-amber-200/80 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div>
+                                  <span className="font-bold text-slate-800">{g.name}</span>
+                                  <span className="text-[10.5px] text-slate-400 ml-1.5">(maks. {maxAllowed} mm)</span>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <label className="flex items-center gap-1 text-slate-600">
+                                    Plotis:
+                                    <input
+                                      type="number"
+                                      inputMode="numeric"
+                                      value={widthVal}
+                                      onChange={(e) => handleGlassOverride(idx, 'width', e.target.value)}
+                                      onBlur={() => handleGlassBlur(idx, 'width')}
+                                      className="w-20 border border-slate-300 rounded px-2 py-1 font-bold text-slate-900"
+                                    />
+                                  </label>
+                                  <label className="flex items-center gap-1 text-slate-600">
+                                    Aukštis:
+                                    <input
+                                      type="number"
+                                      inputMode="numeric"
+                                      value={heightVal}
+                                      onChange={(e) => handleGlassOverride(idx, 'height', e.target.value)}
+                                      onBlur={() => handleGlassBlur(idx, 'height')}
+                                      className="w-20 border border-slate-300 rounded px-2 py-1 font-bold text-slate-900"
+                                    />
+                                  </label>
+                                  <label className="flex items-center gap-1 text-slate-600">
+                                    Skylės:
+                                    <input
+                                      type="number"
+                                      inputMode="numeric"
+                                      value={holesVal}
+                                      onChange={(e) => handleGlassOverride(idx, 'holes', e.target.value)}
+                                      onBlur={() => handleGlassBlur(idx, 'holes')}
+                                      className="w-14 border border-slate-300 rounded px-2 py-1 font-bold text-slate-900"
+                                    />
+                                  </label>
+                                  {g.isCustomized && (
+                                    <button
+                                      type="button"
+                                      onClick={() => resetGlassOverride(idx)}
+                                      className="text-[11px] font-bold text-rose-600 hover:underline"
+                                    >
+                                      ↺
+                                    </button>
+                                  )}
+                                </div>
                               </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
+                        {(['corner_sliding_2', 'sliding_two_fixed', 'niche_sliding'].includes(selectedModel.id)) &&
+                          (SIDE_GLASS_PAIRS_BY_MODEL[selectedModel.id] || []).some(([a, b]) => {
+                            const fW = Number(calculation.glasses[a]?.width || 0);
+                            const dW = Number(calculation.glasses[b]?.width || 0);
+                            return dW > 0 && fW > 0 && dW < fW + 50;
+                          }) && (
+                            <div className="text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5">
+                              ⚠️ Stumdomų durų stiklas turi būti bent 50 mm platesnis už stabilų stiklą.
+                            </div>
+                          )}
                         {!holesAutoSync && (
                           <div className="flex items-center gap-2 text-xs">
                             <span className="font-bold text-slate-700">Bendras skylių kiekis:</span>
