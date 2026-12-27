@@ -156,6 +156,8 @@
         seal_ips40m: 150,
         seal_ips11: 46,
         seal_ips11_6mm: 46,
+        seal_ips2: 46,
+        seal_ips6: 46,
         seal_ips13c: 46,
         seal_ips16: 34,
         seal_ips16_6mm: 46,
@@ -298,6 +300,8 @@
         seal_ips10m: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-magnetyczna-90180-ips10m8mm,5888.html',
         seal_ips40m: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-magnetyczna-180-ips40m-,11124.html',
         seal_ips13c: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-szkloszklo-ips13c8mm,7018.html',
+        seal_ips2: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-szkloszklo--ips28mm,11592.html',
+        seal_ips6: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-szklosciana-ips68mm,9375.html',
         seal_ips16: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-szklopodloga-ips168mm,5902.html',
         seal_ips18: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-szklo--sciana-ips188mm,5909.html',
       },
@@ -362,7 +366,7 @@
     ];
 
     const GLASS_GLASS_SEALS_LIST = [
-      { id: 'ps2', code: 'PS-2', desc: 'Tarp stiklų (varstomoms kabinoms — 135° ir 180°)', priceKey: 'seal_ps2', hingedOnly: true },
+      { id: 'ps2', code: 'PS-2', blackCode: 'IPS-2', desc: 'Tarp stiklų (varstomoms kabinoms — 135° ir 180°)', priceKey: 'seal_ps2', hingedOnly: true },
       { id: 'ps13', code: 'PS-13 (16 mm ūsas)', blackCode: 'IPS-13 (16 mm ūsas)', desc: 'Tarp stiklų / stumdomų durų — 16 mm sandarinimo ūsas', priceKey: 'seal_ps13' },
       { id: 'ps13c', code: 'PS-13C (22 mm ūsas)', blackCode: 'IPS-13C (22 mm ūsas)', desc: 'Tarp stiklų / stumdomų durų — 22 mm sandarinimo ūsas', priceKey: 'seal_ps13c' },
       { id: 'none', code: 'Be tarpinės tarp stiklų', desc: 'Nenaudoti tarpinės tarp stiklų', priceKey: null },
@@ -1086,7 +1090,7 @@
       'connector_ofws4q_black', 'connector_ofws4q_chrome', 'connector_ofws4_chrome',
       'knob_sk39_gold', 'knob_sk39_steel',
       'profile_sfl101a_10mm_3000', 'profile_sfl101a_6mm_2200', 'profile_sfl101a_rb_10mm_3000', 'profile_sfl101a_rb_6mm_2200',
-      'seal_ips10m_6mm', 'seal_ips11_6mm', 'seal_ips16_6mm', 'seal_ips18', 'seal_ips18_6mm', 'seal_ips40m', 'seal_ps18c', 'seal_ps40m',
+      'seal_ips10m_6mm', 'seal_ips11_6mm', 'seal_ips13c', 'seal_ips16_6mm', 'seal_ips18', 'seal_ips18_6mm', 'seal_ips2', 'seal_ips40m', 'seal_ips6', 'seal_ps18c', 'seal_ps40m',
       'slidingSystem_black', 'slidingSystem_chrome', 'slidingSystem_gold', 'slidingSystem_graphite', 'slidingSystem_steel',
       'stab_sr001s_steel', 'stab_sr111_steel', 'threshold_ps60al_gold',
     ]);
@@ -3539,9 +3543,10 @@
             const effectiveGgId = (selectedModel.isSliding && glassGlassSealId === 'ps2') ? 'ps13c' : glassGlassSealId;
             const sealObj = GLASS_GLASS_SEALS_LIST.find((s) => s.id === effectiveGgId) || GLASS_GLASS_SEALS_LIST[0];
             if (isBlack) {
-              unitPricePln = hwPlnMap.seal_ips13c ?? 95;
-              photoKey = 'seal_ips13c';
-              resolvedName = `Tarpinė ${sealObj.blackCode || 'IPS-13C (22 mm ūsas)'} (Juoda, ${item.lengthMm || ''} mm)`;
+              const isIps2 = sealObj.id === 'ps2';
+              unitPricePln = isIps2 ? (hwPlnMap.seal_ips2 ?? 46) : (hwPlnMap.seal_ips13c ?? 46);
+              photoKey = isIps2 ? 'seal_ips2' : 'seal_ips13c';
+              resolvedName = `Tarpinė ${isIps2 ? 'IPS-2' : (sealObj.blackCode || 'IPS-13C (22 mm ūsas)')} (Juoda, ${item.lengthMm || ''} mm)`;
             } else {
               unitPricePln = hwPlnMap[sealObj.priceKey] ?? 85;
               photoKey = `seal_${sealObj.id}`;
@@ -3550,9 +3555,11 @@
           } else if (item.key === 'infillDoorSeal' || item.key === 'pentagonHingeSeal' || item.key === 'wallSealSelected' || item.key === 'wallSealHingeSide' || item.key === 'wallSealDoorClose') {
             if (isBlack) {
               const wallObj = WALL_SEALS_LIST.find((w) => w.id === wallSealId);
-              unitPricePln = hwPlnMap.seal_ips11 ?? 80;
-              photoKey = 'seal_ips11';
-              resolvedName = `Tarpinė ${wallObj?.blackCode || 'IPS-11 / IPS-18 (16 mm ūsas)'} (Juoda, ${item.lengthMm || ''} mm)`;
+              const isIps6 = wallObj?.id === 'ps6';
+              const isIps18 = wallObj?.id === 'ps18';
+              unitPricePln = isIps6 ? (hwPlnMap.seal_ips6 ?? 46) : isIps18 ? (hwPlnMap.seal_ips18 ?? 46) : (hwPlnMap.seal_ips11 ?? 46);
+              photoKey = isIps6 ? 'seal_ips6' : isIps18 ? 'seal_ips18' : 'seal_ips11';
+              resolvedName = `Tarpinė ${wallObj?.blackCode || 'IPS-11'} (Juoda, ${item.lengthMm || ''} mm)`;
             } else {
               const sealObj = WALL_SEALS_LIST.find((s) => s.id === wallSealId) || WALL_SEALS_LIST[0];
               unitPricePln = hwPlnMap[sealObj.priceKey] ?? 70;
@@ -4519,7 +4526,9 @@
         { key: 'seal_ips9m', label: 'Juodas magnetas 135° IPS-9M' },
         { key: 'seal_ips10m', label: 'Juodas magnetas 90°/180° IPS-10M' },
         { key: 'seal_ips11', label: 'Juoda tarpinė „Burbulas“ IPS-11' },
-        { key: 'seal_ips13c', label: 'Juoda tarpinė IPS-13C (22 mm ūsas)' },
+        { key: 'seal_ips2', label: 'Juoda tarpinė IPS-2 (pakaitalas PS-2) 8mm' },
+        { key: 'seal_ips6', label: 'Juoda tarpinė IPS-6 (8 mm ūsas) 8mm' },
+        { key: 'seal_ips13c', label: 'Juoda tarpinė IPS-13C (22 mm ūsas, pakaitalas PS-13)' },
         { key: 'slidingSystem_graphite', label: 'Stumdoma sistema FWS-GM (Grafitinė)' },
         { key: 'slidingSystem_black', label: 'Stumdoma sistema FWS-RB (Juoda)' },
         { key: 'slidingSystem_chrome', label: 'Stumdoma sistema FWS90F (Chromas)' },
@@ -5495,7 +5504,7 @@
                         {selectedModel.hasWallSealOption && (() => {
                           const isBlack = hardwareColor === 'black';
                           const wallObj = WALL_SEALS_LIST.find((w) => w.id === wallSealId) || WALL_SEALS_LIST[0];
-                          const wallPhoto = wallSealId === 'none' ? null : (isBlack ? 'seal_ips11' : `seal_${wallObj.id}`);
+                          const wallPhoto = wallSealId === 'none' ? null : (isBlack ? (wallObj.id === 'ps6' ? 'seal_ips6' : wallObj.id === 'ps18' ? 'seal_ips18' : 'seal_ips11') : `seal_${wallObj.id}`);
                           return (
                             <div className="space-y-2 pt-2 border-t border-slate-100">
                               <label className="block text-xs font-bold text-slate-500 uppercase">Sieninė tarpinė</label>
@@ -5528,7 +5537,7 @@
                           const availableGgSeals = selectedModel.isSliding ? GLASS_GLASS_SEALS_LIST.filter((g) => !g.hingedOnly) : GLASS_GLASS_SEALS_LIST;
                           const effectiveGgUiId = (selectedModel.isSliding && glassGlassSealId === 'ps2') ? 'ps13c' : glassGlassSealId;
                           const ggObj = availableGgSeals.find((g) => g.id === effectiveGgUiId) || availableGgSeals[0];
-                          const ggPhoto = glassGlassSealId === 'none' ? null : (isBlack ? 'seal_ips13c' : `seal_${ggObj.id}`);
+                          const ggPhoto = glassGlassSealId === 'none' ? null : (isBlack ? (ggObj.id === 'ps2' ? 'seal_ips2' : 'seal_ips13c') : `seal_${ggObj.id}`);
                           return (
                             <div className="space-y-2 pt-2 border-t border-slate-100">
                               <label className="block text-xs font-bold text-slate-500 uppercase">Tarpinė tarp stiklų</label>
