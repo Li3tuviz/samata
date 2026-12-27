@@ -1092,7 +1092,7 @@
       'profile_sfl101a_10mm_3000', 'profile_sfl101a_6mm_2200', 'profile_sfl101a_rb_10mm_3000', 'profile_sfl101a_rb_6mm_2200',
       'seal_ips10m_6mm', 'seal_ips11_6mm', 'seal_ips13c', 'seal_ips16_6mm', 'seal_ips18', 'seal_ips18_6mm', 'seal_ips2', 'seal_ips40m', 'seal_ips6', 'seal_ps18c', 'seal_ps40m',
       'slidingSystem_black', 'slidingSystem_chrome', 'slidingSystem_gold', 'slidingSystem_graphite', 'slidingSystem_steel',
-      'stab_sr001s_steel', 'stab_sr111_steel', 'threshold_ps60al_gold',
+      'stab_sr001s_steel', 'stab_sr111_steel', 'stab_sr112_black', 'stab_sr112_chrome', 'threshold_ps60al_gold',
     ]);
 
     const PartImage = ({ photoKey, customPhotos, alt, className = "w-full h-full object-contain", fallback = null }) => {
@@ -3464,9 +3464,11 @@
             unitPricePln = hasExact ? hwPlnMap[priceKey] : (hwPlnMap[`stab_${sStyle}_chrome`] ?? 210) * colorMult;
             resolvedName = `Stabilizatorius ${sCode}${isBlack ? '-RB' : (isGold && sStyle === 'sr111' ? '-BP' : '')} (${effColorObj.name})`;
           } else if (item.key === 'supportBarT') {
-            unitPricePln = (hwPlnMap.stab_t_bar ?? 258) * (isBlack ? 1.12 : colorMult);
-            photoKey = null;
-            resolvedName = `T-formos kartelė (${effColorObj.name})`;
+            unitPricePln = isBlack
+              ? (hwPlnMap.stab_sr112_black ?? 350)
+              : (hwPlnMap.stab_sr112_chrome ?? 300) * (effHardwareColor === 'chrome' ? 1 : colorMult);
+            photoKey = isBlack ? 'stab_sr112_black' : 'stab_sr112_chrome';
+            resolvedName = `T-formos kartelė SR-112${isBlack ? '-RB' : ''} (${effColorObj.name})`;
           } else if (item.key === 'sidePanelRailConnector') {
             unitPricePln = isBlack ? (hwPlnMap.connector_ofws4q_black ?? 50) : (hwPlnMap.connector_ofws4q_chrome ?? 40) * (effHardwareColor === 'chrome' ? 1 : colorMult);
             photoKey = isBlack ? 'connector_ofws4q_black' : 'connector_ofws4q_chrome';
@@ -4495,8 +4497,8 @@
         { key: 'stab_sr111_steel', label: 'Stabilizatorius stačiakampis SR-111 Šlifuotas plienas' },
         { key: 'stab_sr111_black', label: 'Stabilizatorius stačiakampis SR-111-RB Juoda' },
         { key: 'stab_sr111_gold', label: 'Stabilizatorius stačiakampis SR-111-BP Auksinė' },
-        { key: 'stab_sr112_chrome', label: 'Stabilizatorius stačiakampis SR-112 Chromas' },
-        { key: 'stab_sr112_black', label: 'Stabilizatorius stačiakampis SR-112-RB Juoda' },
+        { key: 'stab_sr112_chrome', label: 'T-formos kartelė SR-112 Chromas' },
+        { key: 'stab_sr112_black', label: 'T-formos kartelė SR-112-RB Juoda' },
         { key: 'stab_sr001s_chrome', label: 'Stabilizatorius kvadratinis SR-001S Chromas' },
         { key: 'stab_sr001s_steel', label: 'Stabilizatorius kvadratinis SR-001S Šlifuotas plienas' },
         { key: 'stab_sr001s_black', label: 'Stabilizatorius kvadratinis SR-001S-RB Juoda' },
