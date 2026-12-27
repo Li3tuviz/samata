@@ -1586,7 +1586,7 @@
       const allText = [...details, glass.machining || ''].join(' | ');
       const nameLow = (glass.name || '').toLowerCase();
       const isDoor = nameLow.includes('durys');
-      const isInfill = nameLow.includes('intarpas');
+      const isInfill = nameLow.includes('intarpas') || nameLow.includes('vyrių pusėje');
       const isSlidingDoor = nameLow.includes('stumdomos durys');
 
       const groups = [];
@@ -1594,11 +1594,13 @@
       // 1. Vyriai (4x Ø16 or Ø14)
       const hingeMatch = allText.match(/4×\s*Ø(\d+)\s*mm\s*vyriams[^|]*/i);
       if (hingeMatch) {
+        const hingeText = hingeMatch[0];
         const dia = hingeMatch[1];
-        const edgeMatch = allText.match(/(\d+)\s*mm nuo krašto/);
-        const ccMatch = allText.match(/tarp centrų\s*(\d+)\s*mm/);
-        const topBotMatch = allText.match(/\((\d+)\s*\/\s*(\d+)\s*mm\)/) || allText.match(/viršus\s*(\d+)\s*\/\s*apačia\s*(\d+)\s*mm/);
-        const edgeMm = edgeMatch ? edgeMatch[1] : (dia === '14' ? '31' : '38');
+        const edgeMatch = hingeText.match(/(\d+)\s*mm nuo krašto/);
+        const ccMatch = hingeText.match(/tarp centrų\s*(\d+)\s*mm/) || hingeText.match(/(\d+)\s*mm tarp centrų/);
+        const topBotMatch = hingeText.match(/\((\d+)\s*\/\s*(\d+)\s*mm/) || hingeText.match(/viršus\s*(\d+)\s*(?:mm,?)?\s*(?:\/|,)?\s*apačia\s*(\d+)\s*mm/);
+        const is135 = /135°/.test(hingeText);
+        const edgeMm = edgeMatch ? edgeMatch[1] : (is135 ? '27' : (dia === '14' ? '31' : '38'));
         const ccMm = ccMatch ? ccMatch[1] : (dia === '14' ? '50' : '32');
         const topMm = topBotMatch ? topBotMatch[1] : '250';
         const botMm = topBotMatch ? topBotMatch[2] : '250';
