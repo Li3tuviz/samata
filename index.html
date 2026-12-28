@@ -570,7 +570,8 @@
             items.push({ key: 'wallClamp', name: 'Kampukas siena–stiklas 90°', qty: fixedClamps });
             items.push({ key: 'uProfileBundle', cuts: [fixedG.width], desc: `grindys ${fixedG.width} mm`, qty: 1 });
             if (opts.wallSealId !== 'none') {
-              items.push({ key: 'wallSealSelected', name: `Sieninė tarpinė (2× ilgis = ${fixedG.height} mm)`, qty: 2, lengthMm: fixedG.height });
+              items.push({ key: 'wallSealSelected', name: `Sieninė tarpinė prie stabilaus (ilgis = ${fixedG.height} mm)`, qty: 1, lengthMm: fixedG.height });
+              items.push({ key: 'wallSealHingeSide', name: `Sieninė tarpinė vyrių pusėje (ilgis = ${doorG.height} mm)`, qty: 1, lengthMm: doorG.height });
             }
           }
           const stabKey = opts.stabilizerStyle === 'sfm010' ? 'nicheLBracket' : 'supportBarSelected';
@@ -3026,11 +3027,11 @@
         return DEFAULT_PRICING;
       });
 
-      const updatePricing = (updater) => {
+      const updatePricing = (updater, syncToCloud = true) => {
         setPricing((prev) => {
           const next = typeof updater === 'function' ? updater(prev) : updater;
           try { localStorage.setItem('d2d_pricing_pln_v1', JSON.stringify(next)); } catch {}
-          if (supabaseClient && isCloudUnlocked) {
+          if (syncToCloud && supabaseClient && isCloudUnlocked) {
             supabaseClient
               .from('app_settings')
               .upsert({ key: 'pricing_v1', value: next, updated_at: new Date().toISOString() })
@@ -3042,7 +3043,7 @@
         });
       };
 
-      const fetchLivePlnRate = async () => {
+      const fetchLivePlnRate = async (syncToCloud = true) => {
         setRateStatus((s) => ({ ...s, loading: true }));
         try {
           const res = await fetch('https://api.frankfurter.app/latest?from=EUR&to=PLN');
@@ -3050,7 +3051,7 @@
             const data = await res.json();
             const rate = Number(data?.rates?.PLN);
             if (rate && rate > 2 && rate < 10) {
-              updatePricing((p) => ({ ...p, plnToEurRate: Number(rate.toFixed(4)) }));
+              updatePricing((p) => ({ ...p, plnToEurRate: Number(rate.toFixed(4)) }), syncToCloud);
               setRateStatus({ loading: false, date: data.date || new Date().toISOString().slice(0, 10), source: 'ECB' });
               return;
             }
@@ -3062,7 +3063,7 @@
             const data2 = await res2.json();
             const rate2 = Number(data2?.rates?.PLN);
             if (rate2 && rate2 > 2 && rate2 < 10) {
-              updatePricing((p) => ({ ...p, plnToEurRate: Number(rate2.toFixed(4)) }));
+              updatePricing((p) => ({ ...p, plnToEurRate: Number(rate2.toFixed(4)) }), syncToCloud);
               setRateStatus({ loading: false, date: data2.date || new Date().toISOString().slice(0, 10), source: 'Rinkos' });
               return;
             }
@@ -3072,7 +3073,7 @@
       };
 
       useEffect(() => {
-        fetchLivePlnRate();
+        fetchLivePlnRate(false);
       }, []);
 
       const plnRate = Number(pricing.plnToEurRate) > 0 ? Number(pricing.plnToEurRate) : 4.45;
@@ -3520,10 +3521,11 @@
             };
           } else if (item.key === 'magnetSealSelected') {
             const neededMm = item.lengthMm || 1986;
+            const is6mm = String(effGlassThickness) === '6';
             if (isBlack) {
-              unitPricePln = hwPlnMap.seal_ips10m ?? 160;
-              photoKey = 'seal_ips10m';
-              resolvedName = `Magnetinė tarpinė IPS-10M (Juoda, reikalinga ${neededMm} mm)`;
+              unitPricePln = is6mm ? (hwPlnMap.seal_ips10m_6mm ?? 150) : (hwPlnMap.seal_ips10m ?? 150);
+              photoKey = is6mm ? 'seal_ips10m_6mm' : 'seal_ips10m';
+              resolvedName = `Magnetinė tarpinė IPS-10M/${effGlassThickness}mm (Juoda, reikalinga ${neededMm} mm)`;
             } else {
               let sealObj = MAGNET_SEALS_LIST.find((s) => s.id === magnetSealId) || MAGNET_SEALS_LIST[1];
               if (sealObj.lengthMm && sealObj.lengthMm < neededMm) {
@@ -3555,13 +3557,18 @@
               resolvedName = `Tarpinė ${sealObj.code} (${item.lengthMm || ''} mm)`;
             }
           } else if (item.key === 'infillDoorSeal' || item.key === 'pentagonHingeSeal' || item.key === 'wallSealSelected' || item.key === 'wallSealHingeSide' || item.key === 'wallSealDoorClose') {
+            const is6mm = String(effGlassThickness) === '6';
             if (isBlack) {
               const wallObj = WALL_SEALS_LIST.find((w) => w.id === wallSealId);
               const isIps6 = wallObj?.id === 'ps6';
               const isIps18 = wallObj?.id === 'ps18';
-              unitPricePln = isIps6 ? (hwPlnMap.seal_ips6 ?? 46) : isIps18 ? (hwPlnMap.seal_ips18 ?? 46) : (hwPlnMap.seal_ips11 ?? 46);
-              photoKey = isIps6 ? 'seal_ips6' : isIps18 ? 'seal_ips18' : 'seal_ips11';
-              resolvedName = `Tarpinė ${wallObj?.blackCode || 'IPS-11'} (Juoda, ${item.lengthMm || ''} mm)`;
+              unitPricePln = isIps6
+                ? (hwPlnMap.seal_ips6 ?? 46)
+                : isIps18
+                  ? (is6mm ? (hwPlnMap.seal_ips18_6mm ?? 46) : (hwPlnMap.seal_ips18 ?? 46))
+                  : (is6mm ? (hwPlnMap.seal_ips11_6mm ?? 46) : (hwPlnMap.seal_ips11 ?? 46));
+              photoKey = isIps6 ? 'seal_ips6' : isIps18 ? (is6mm ? 'seal_ips18_6mm' : 'seal_ips18') : (is6mm ? 'seal_ips11_6mm' : 'seal_ips11');
+              resolvedName = `Tarpinė ${wallObj?.blackCode || 'IPS-11'}${is6mm && !isIps6 ? '/6mm' : ''} (Juoda, ${item.lengthMm || ''} mm)`;
             } else {
               const sealObj = WALL_SEALS_LIST.find((s) => s.id === wallSealId) || WALL_SEALS_LIST[0];
               unitPricePln = hwPlnMap[sealObj.priceKey] ?? 70;
@@ -3569,15 +3576,16 @@
               resolvedName = `Tarpinė ${sealObj.code} (${item.lengthMm || ''} mm)`;
             }
           } else if (item.key === 'doorBottomSeal' || item.key === 'doorBottomSealSelected') {
+            const is6mm = String(effGlassThickness) === '6';
             const bSel = item.key === 'doorBottomSealSelected' ? bottomSealId : 'ps16';
             if (bSel === 'ps18_bot') {
-              unitPricePln = isBlack ? (hwPlnMap.seal_ips18 ?? 75) : (hwPlnMap.seal_ps18 ?? 65);
-              photoKey = isBlack ? 'seal_ips18' : 'seal_ps18';
-              resolvedName = `Apatinė durų tarpinė ${isBlack ? 'IPS-18 (16 mm ūsas)' : 'PS-18 (16 mm ūsas)'} (${item.lengthMm || ''} mm)`;
+              unitPricePln = isBlack ? (is6mm ? (hwPlnMap.seal_ips18_6mm ?? 46) : (hwPlnMap.seal_ips18 ?? 46)) : (hwPlnMap.seal_ps18 ?? 65);
+              photoKey = isBlack ? (is6mm ? 'seal_ips18_6mm' : 'seal_ips18') : 'seal_ps18';
+              resolvedName = `Apatinė durų tarpinė ${isBlack ? `IPS-18${is6mm ? '/6mm' : ''} (16 mm ūsas)` : 'PS-18 (16 mm ūsas)'} (${item.lengthMm || ''} mm)`;
             } else {
-              unitPricePln = isBlack ? (hwPlnMap.seal_ips16 ?? 70) : (hwPlnMap.seal_ps16 ?? 60);
-              photoKey = isBlack ? 'seal_ips16' : 'seal_ps16';
-              resolvedName = `Apatinė durų tarpinė ${isBlack ? 'IPS-16' : 'PS-16'} (${item.lengthMm || ''} mm)`;
+              unitPricePln = isBlack ? (is6mm ? (hwPlnMap.seal_ips16_6mm ?? 46) : (hwPlnMap.seal_ips16 ?? 34)) : (hwPlnMap.seal_ps16 ?? 60);
+              photoKey = isBlack ? (is6mm ? 'seal_ips16_6mm' : 'seal_ips16') : 'seal_ps16';
+              resolvedName = `Apatinė durų tarpinė ${isBlack ? `IPS-16${is6mm ? '/6mm' : ''}` : 'PS-16'} (${item.lengthMm || ''} mm)`;
             }
           } else if (item.key === 'slidingSystemCornerBlack' || item.key === 'slidingSystemCornerChrome' || item.key === 'slidingSystemSingle') {
             const meta = SLIDING_SYSTEM_META[effHardwareColor] || SLIDING_SYSTEM_META.chrome;
