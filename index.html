@@ -164,24 +164,24 @@
         seal_ips18: 46,
         seal_ips18_6mm: 46,
 
-        hinge_shlu_l_graphite: 210,
-        hinge_shlu_r_graphite: 210,
-        hinge_sh180u_l_graphite: 230,
-        hinge_sh180u_r_graphite: 230,
-        knob_sk39_graphite: 120,
-        clamp_gc90b1_graphite: 75,
-        stab_sfm010_l_graphite: 350,
-        stab_sfm010_r_graphite: 350,
-        threshold_ps60al_graphite: 90,
-        connector_ofws4q_graphite: 55,
-        profile_sfl101a_gm_2200: 100,
-        profile_sfl101a_gm_10mm_3000: 140,
+        hinge_shlu_l_graphite: 300,
+        hinge_shlu_r_graphite: 300,
+        hinge_sh180u_l_graphite: 400,
+        hinge_sh180u_r_graphite: 400,
+        knob_sk39_graphite: 130,
+        clamp_gc90b1_graphite: 170,
+        stab_sfm010_l_graphite: 420,
+        stab_sfm010_r_graphite: 420,
+        threshold_ps60al_graphite: 44,
+        connector_ofws4q_graphite: 66,
+        profile_sfl101a_gm_2200: 170,
+        profile_sfl101a_gm_10mm_3000: 170,
         seal_gps10m: 160,
-        seal_gps6: 48,
-        seal_gps11: 48,
-        seal_gps13c: 48,
-        seal_gps16: 38,
-        seal_gps18: 48,
+        seal_gps6: 50,
+        seal_gps11: 50,
+        seal_gps13c: 50,
+        seal_gps16: 50,
+        seal_gps18: 50,
 
         slidingSystemCornerBlack: 735,
         slidingSystemCornerChrome: 810,
@@ -3527,7 +3527,7 @@
             const maxCut = Math.max(...(item.cuts || [0]));
             const is6mm = String(effGlassThickness) === '6';
             const is10mm = String(effGlassThickness) === '10';
-            const barLen = is10mm ? 3000 : (is6mm ? 2200 : (maxCut > 2200 ? 3000 : (activePricing.profileBarLength === 3000 ? 3000 : 2200)));
+            const barLen = (is10mm || isGraphite) ? 3000 : (is6mm ? 2200 : (maxCut > 2200 ? 3000 : (activePricing.profileBarLength === 3000 ? 3000 : 2200)));
             const { bars } = calcProfileBarsNeeded(item.cuts, barLen);
             if (isBlack) {
               unitPricePln = is10mm
@@ -3537,8 +3537,8 @@
                   : (barLen === 3000 ? (hwPlnMap.profile_sfl101a_rb_3000 ?? 126) : (hwPlnMap.profile_sfl101a_rb_2200 ?? 90));
             } else if (isGraphite) {
               unitPricePln = is10mm
-                ? (hwPlnMap.profile_sfl101a_gm_10mm_3000 ?? 140)
-                : (hwPlnMap.profile_sfl101a_gm_2200 ?? 100);
+                ? (hwPlnMap.profile_sfl101a_gm_10mm_3000 ?? 170)
+                : (hwPlnMap.profile_sfl101a_gm_2200 ?? 170);
             } else {
               const basePln = is10mm
                 ? (hwPlnMap.profile_sfl101a_10mm_3000 ?? 126)
@@ -4637,9 +4637,9 @@
         { key: 'clamp_gc90b1_graphite', label: 'Kampukas GC-90-B1-CV-GM Grafitas' },
         { key: 'stab_sfm010_l_graphite', photoKey: 'stab_sfm010_L_graphite', label: 'Kampinis laikiklis SFM-010-L-GM Grafitas (kairė)' },
         { key: 'stab_sfm010_r_graphite', photoKey: 'stab_sfm010_R_graphite', label: 'Kampinis laikiklis SFM-010-R-GM Grafitas (dešinė)' },
-        { key: 'threshold_ps60al_graphite', label: 'Slenkstis PS-60AL-GM Grafitas' },
+        { key: 'threshold_ps60al_graphite', label: 'Slenkstis PS-60AL-GM Grafitas (1 m)' },
         { key: 'connector_ofws4q_graphite', label: 'Jungtis OF-WS-4Q-GM Grafitas' },
-        { key: 'profile_sfl101a_gm_2200', label: 'U profilis SFL-101A/8-GM Grafitas 2,2 m' },
+        { key: 'profile_sfl101a_gm_2200', label: 'U profilis SFL-101A/8-GM Grafitas 3,0 m' },
         { key: 'profile_sfl101a_gm_10mm_3000', label: 'U profilis SFL-101A/10-GM Grafitas 3,0 m' },
         { key: 'seal_gps10m', label: 'Grafitinis magnetas GPS-10M-GM 8mm' },
         { key: 'seal_gps6', label: 'Grafitinė tarpinė GPS-6-GM 8mm' },
