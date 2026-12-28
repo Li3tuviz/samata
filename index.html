@@ -164,6 +164,25 @@
         seal_ips18: 46,
         seal_ips18_6mm: 46,
 
+        hinge_shlu_l_graphite: 210,
+        hinge_shlu_r_graphite: 210,
+        hinge_sh180u_l_graphite: 230,
+        hinge_sh180u_r_graphite: 230,
+        knob_sk39_graphite: 120,
+        clamp_gc90b1_graphite: 75,
+        stab_sfm010_l_graphite: 350,
+        stab_sfm010_r_graphite: 350,
+        threshold_ps60al_graphite: 90,
+        connector_ofws4q_graphite: 55,
+        profile_sfl101a_gm_2200: 100,
+        profile_sfl101a_gm_10mm_3000: 140,
+        seal_gps10m: 160,
+        seal_gps6: 48,
+        seal_gps11: 48,
+        seal_gps13c: 48,
+        seal_gps16: 38,
+        seal_gps18: 48,
+
         slidingSystemCornerBlack: 735,
         slidingSystemCornerChrome: 810,
         slidingSystemSingle: 750,
@@ -304,6 +323,24 @@
         seal_ips6: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-szklosciana-ips68mm,9375.html',
         seal_ips16: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-szklopodloga-ips168mm,5902.html',
         seal_ips18: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-szklo--sciana-ips188mm,5909.html',
+        hinge_shlu_l_graphite: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/zawias-do-drzwi-szklanych--shlul-gm--kryte-sruby-,9837.html',
+        hinge_shlu_r_graphite: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/zawias-do-drzwi-szklanych--shlur-gm--kryte-sruby-,9844.html',
+        hinge_sh180u_l_graphite: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/zawias-do-drzwi-szklanych--sh180ul-gm--kryte-sruby-,9851.html',
+        hinge_sh180u_r_graphite: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/zawias-do-drzwi-szklanych--sh180ur-gm--kryte-sruby-,9858.html',
+        knob_sk39_graphite: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/galka-do-drzwi-szklanych-sk39-gm,9895.html',
+        clamp_gc90b1_graphite: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uchwyt-scianaszklo-90-gc90b1-cv-gm--kryte-sruby,9955.html',
+        stab_sfm010_l_graphite: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/stabilizator-katowy--sfm010l-gm,11032.html',
+        stab_sfm010_r_graphite: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/stabilizator-katowy--sfm010r-gm,11016.html',
+        threshold_ps60al_graphite: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/prog-do-kabiny-prysznicowej--ps60al-gm,11160.html',
+        connector_ofws4q_graphite: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/mocowanie-tafli-stalej-fws4q-gm,9933.html',
+        profile_sfl101a_gm_2200: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/profil-do-szkla-z-aluminium-sfl101a8-gm,9976.html',
+        profile_sfl101a_gm_10mm_3000: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/profil-do-szkla-z-aluminium-sfl101a10-gm,10650.html',
+        seal_gps10m: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-magnetyczna-90180-gps10m8mm-gm,10756.html',
+        seal_gps6: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-szklosciana-gps68mm-gm,10556.html',
+        seal_gps11: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-szklosciana-gps118mm-gm,10552.html',
+        seal_gps13c: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-szkloszklo-gps13c8mm-gm,10553.html',
+        seal_gps16: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-szklopodloga--gps168mm-gm,10554.html',
+        seal_gps18: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-szklosciana--gps188mm-gm,10555.html',
       },
     };
 
@@ -1087,13 +1124,15 @@
     // 3. ILIUSTRACIJOS, 2D PLANAS IR GAMYBINIAI STIKLO BRĖŽINIAI
     // ============================================================================
     const JPG_FIRST_PHOTO_KEYS = new Set([
-      'clamp_gc180b1_chrome', 'clamp_gc90b1ad_gold', 'clamp_gc90b1_steel',
-      'connector_ofws4q_black', 'connector_ofws4q_chrome', 'connector_ofws4_chrome',
-      'knob_sk39_gold', 'knob_sk39_steel',
-      'profile_sfl101a_10mm_3000', 'profile_sfl101a_6mm_2200', 'profile_sfl101a_rb_10mm_3000', 'profile_sfl101a_rb_6mm_2200',
+      'clamp_gc180b1_chrome', 'clamp_gc90b1ad_gold', 'clamp_gc90b1_steel', 'clamp_gc90b1_graphite',
+      'connector_ofws4q_black', 'connector_ofws4q_chrome', 'connector_ofws4q_graphite', 'connector_ofws4_chrome',
+      'hinge_sh180u_graphite_L', 'hinge_sh180u_graphite_R', 'hinge_shlu_graphite_L', 'hinge_shlu_graphite_R',
+      'knob_sk39_gold', 'knob_sk39_steel', 'knob_sk39_graphite',
+      'profile_sfl101a_10mm_3000', 'profile_sfl101a_6mm_2200', 'profile_sfl101a_rb_10mm_3000', 'profile_sfl101a_rb_6mm_2200', 'profile_sfl101a_gm_2200', 'profile_sfl101a_gm_10mm_3000',
+      'seal_gps10m', 'seal_gps11', 'seal_gps13c', 'seal_gps16', 'seal_gps18', 'seal_gps6',
       'seal_ips10m_6mm', 'seal_ips11_6mm', 'seal_ips13c', 'seal_ips16_6mm', 'seal_ips18', 'seal_ips18_6mm', 'seal_ips2', 'seal_ips40m', 'seal_ips6', 'seal_ps18c', 'seal_ps40m',
       'slidingSystem_black', 'slidingSystem_chrome', 'slidingSystem_gold', 'slidingSystem_graphite', 'slidingSystem_steel',
-      'stab_sr001s_steel', 'stab_sr111_steel', 'stab_sr112_black', 'stab_sr112_chrome', 'threshold_ps60al_gold',
+      'stab_sfm010_L_graphite', 'stab_sfm010_R_graphite', 'stab_sr001s_steel', 'stab_sr111_steel', 'stab_sr112_black', 'stab_sr112_chrome', 'threshold_ps60al_gold', 'threshold_ps60al_graphite',
     ]);
 
     const PartImage = ({ photoKey, customPhotos, alt, className = "w-full h-full object-contain", fallback = null }) => {
@@ -3323,7 +3362,7 @@
         wallSealId,
         bottomSealId,
         includeThreshold,
-        hingeSeries: hingeSeries === 'S' && (hardwareColor === 'black' || hardwareColor === 'gold') ? 'U' : hingeSeries,
+        hingeSeries: hingeSeries === 'S' && (hardwareColor === 'black' || hardwareColor === 'gold' || hardwareColor === 'graphite') ? 'U' : hingeSeries,
         glassThickness,
       }), [fixedMountType, infillMountType, fixedMountA, fixedMountB, nicheTopSupport, pentagonOppositeMount, slidingWallClose, effectiveKnobStyle, stabilizerStyle, wallSealId, bottomSealId, includeThreshold, hingeSeries, hardwareColor, glassThickness]);
 
@@ -3336,7 +3375,8 @@
         const effColorObj = HARDWARE_COLORS.find((c) => c.id === effHardwareColor) || activeColorObj;
         const effIsBlack = effHardwareColor === 'black';
         const effIsGold = effHardwareColor === 'gold';
-        const effSeries = hingeSeries === 'S' && (effIsBlack || effIsGold) ? 'U' : hingeSeries;
+        const effIsGraphite = effHardwareColor === 'graphite';
+        const effSeries = hingeSeries === 'S' && (effIsBlack || effIsGold || effIsGraphite) ? 'U' : hingeSeries;
         const effModelOpts = {
           ...modelOpts,
           hingeSeries: effSeries,
@@ -3365,10 +3405,11 @@
         const colorMult = activePricing.colorMultipliers[effHardwareColor] || 1;
         const isBlack = effIsBlack;
         const isGold = effIsGold;
+        const isGraphite = effIsGraphite;
         const effectiveSeries = effSeries;
         const sideSuffix = flipped ? 'R' : 'L';
-        const colorCodeSuffix = isBlack ? '-RB' : isGold ? '-BP' : '';
-        const colorLabelSuffix = isBlack ? ' (Juoda -RB)' : isGold ? ' (Auksinė -BP)' : ' (Chromas)';
+        const colorCodeSuffix = isBlack ? '-RB' : isGold ? '-BP' : isGraphite ? '-GM' : '';
+        const colorLabelSuffix = isBlack ? ' (Juoda -RB)' : isGold ? ' (Auksinė -BP)' : isGraphite ? ' (Grafitas -GM)' : ' (Chromas)';
 
         const hardwareDetailed = hardwareItems.map((item) => {
           let photoKey = item.key;
@@ -3385,40 +3426,42 @@
             const styleKey = isWallHinge ? (effectiveSeries === 'S' ? 'shls' : 'shlu') : (effectiveSeries === 'S' ? 'sh180s' : 'sh180u');
             photoKey = `hinge_${styleKey}_${effHardwareColor}_${resolvedSide}`;
             const pricePrefix = isWallHinge ? (effectiveSeries === 'S' ? 'hinge_shls' : 'hinge_shlu') : (effectiveSeries === 'S' ? 'hinge_sh180s' : 'hinge_sh180u');
-            const priceColorKey = isBlack ? 'black' : isGold ? 'gold' : 'chrome';
+            const priceColorKey = isBlack ? 'black' : isGold ? 'gold' : isGraphite ? 'graphite' : 'chrome';
             const exactPln =
               hwPlnMap[`${pricePrefix}_${sideLower}_${priceColorKey}`] ??
               hwPlnMap[`${pricePrefix}_${priceColorKey}`] ??
               hwPlnMap[`${pricePrefix}_l_chrome`] ??
               190;
-            unitPricePln = (effHardwareColor === 'chrome' || isBlack || isGold) ? exactPln : exactPln * colorMult;
+            unitPricePln = (effHardwareColor === 'chrome' || isBlack || isGold || isGraphite) ? exactPln : exactPln * colorMult;
             resolvedName = `Vyris ${hingeCode}${colorLabelSuffix} — ${sideText}`;
           } else if (item.key === 'wallClamp') {
             const effClampStyle = isGold ? 'gc90b1ad' : clampStyle;
-            const clampColKey = isBlack ? 'black' : isGold ? 'gold' : (effHardwareColor === 'steel' && effClampStyle === 'gc90b1') ? 'steel' : 'chrome';
-            const clampPriceKey = `clamp_${effClampStyle}_${clampColKey}`;
-            const hasExactClamp = hwPlnMap[clampPriceKey] != null && (isBlack || isGold || effHardwareColor === 'chrome' || (effHardwareColor === 'steel' && effClampStyle === 'gc90b1'));
+            const clampColKey = isBlack ? 'black' : isGold ? 'gold' : isGraphite ? 'graphite' : (effHardwareColor === 'steel' && effClampStyle === 'gc90b1') ? 'steel' : 'chrome';
+            const clampPriceKey = isGraphite ? 'clamp_gc90b1_graphite' : `clamp_${effClampStyle}_${clampColKey}`;
+            const hasExactClamp = hwPlnMap[clampPriceKey] != null && (isBlack || isGold || isGraphite || effHardwareColor === 'chrome' || (effHardwareColor === 'steel' && effClampStyle === 'gc90b1'));
             const exactPln = hasExactClamp
               ? hwPlnMap[clampPriceKey]
               : (hwPlnMap[`clamp_${effClampStyle}_chrome`] ?? 60) * colorMult;
             unitPricePln = exactPln;
-            photoKey = `clamp_${effClampStyle}_${clampColKey}`;
-            const clampCodeLabel = effClampStyle === 'gc90b1ad'
-              ? `GC-90-B1 AD${isBlack ? '-RB' : isGold ? '-BP' : ''} (45×45 mm)`
-              : `GC-90-B1${isBlack ? '-RB' : ''} (45×45 mm)`;
+            photoKey = isGraphite ? 'clamp_gc90b1_graphite' : `clamp_${effClampStyle}_${clampColKey}`;
+            const clampCodeLabel = isGraphite
+              ? 'GC-90-B1-CV-GM (45×45 mm)'
+              : effClampStyle === 'gc90b1ad'
+                ? `GC-90-B1 AD${isBlack ? '-RB' : isGold ? '-BP' : ''} (45×45 mm)`
+                : `GC-90-B1${isBlack ? '-RB' : ''} (45×45 mm)`;
             resolvedName = `Kampukas ${clampCodeLabel} (${effColorObj.name})`;
           } else if (item.key === 'handleKnob' || item.key === 'handleKnobSelected') {
             const kStyle = selectedModel.isSliding ? 'sf04s' : 'sk39';
             const kCode = kStyle === 'sf04s' ? 'SF-04S' : 'SK-39';
-            const kCol = isBlack ? 'black' : (isGold && kStyle === 'sk39' ? 'gold' : (effHardwareColor === 'steel' && kStyle === 'sk39' ? 'steel' : 'chrome'));
+            const kCol = isBlack ? 'black' : (isGraphite && kStyle === 'sk39' ? 'graphite' : (isGold && kStyle === 'sk39' ? 'gold' : (effHardwareColor === 'steel' && kStyle === 'sk39' ? 'steel' : 'chrome')));
             const priceKey = `knob_${kStyle}_${kCol}`;
             const defaultPln = kStyle === 'sf04s' ? 76 : 106;
-            const hasExact = hwPlnMap[priceKey] != null && (isBlack || effHardwareColor === 'chrome' || effHardwareColor === 'steel' || (isGold && kStyle === 'sk39'));
+            const hasExact = hwPlnMap[priceKey] != null && (isBlack || effHardwareColor === 'chrome' || effHardwareColor === 'steel' || (isGold && kStyle === 'sk39') || (isGraphite && kStyle === 'sk39'));
             unitPricePln = hasExact
               ? hwPlnMap[priceKey]
               : (hwPlnMap[`knob_${kStyle}_chrome`] ?? defaultPln) * colorMult;
             photoKey = `knob_${kStyle}_${kCol}`;
-            resolvedName = `Rankenėlė ${kCode}${isBlack ? '-RB' : (isGold && kStyle === 'sk39' ? '-BP' : '')} (${effColorObj.name})`;
+            resolvedName = `Rankenėlė ${kCode}${isBlack ? '-RB' : (isGraphite && kStyle === 'sk39' ? '-GM' : (isGold && kStyle === 'sk39' ? '-BP' : ''))} (${effColorObj.name})`;
           } else if (item.key === 'slidingKnobRound') {
             unitPricePln = isBlack ? (hwPlnMap.knob_sf04s_black ?? 80) : (hwPlnMap.knob_sf04s_chrome ?? 76) * (effHardwareColor === 'chrome' ? 1 : colorMult);
             photoKey = isBlack ? 'knob_sf04s_black' : 'knob_sf04s_chrome';
@@ -3426,13 +3469,15 @@
           } else if (item.key === 'thresholdStrip') {
             unitPricePln = isBlack
               ? (hwPlnMap.threshold_ps60al_black ?? 80)
-              : isGold
-                ? (hwPlnMap.threshold_ps60al_gold ?? 88)
-                : effHardwareColor === 'steel'
-                  ? (hwPlnMap.threshold_ps60al_steel ?? 80)
-                  : (hwPlnMap.threshold_ps60al_chrome ?? 80) * (effHardwareColor === 'chrome' ? 1 : colorMult);
-            photoKey = isBlack ? 'threshold_ps60al_black' : isGold ? 'threshold_ps60al_gold' : 'threshold_ps60al_chrome';
-            resolvedName = `Slenkstis PS-60AL${isBlack ? '-RB' : isGold ? '-BP' : ''} (${effColorObj.name}, ${item.lengthMm || ''} mm)`;
+              : isGraphite
+                ? (hwPlnMap.threshold_ps60al_graphite ?? 90)
+                : isGold
+                  ? (hwPlnMap.threshold_ps60al_gold ?? 88)
+                  : effHardwareColor === 'steel'
+                    ? (hwPlnMap.threshold_ps60al_steel ?? 80)
+                    : (hwPlnMap.threshold_ps60al_chrome ?? 80) * (effHardwareColor === 'chrome' ? 1 : colorMult);
+            photoKey = isBlack ? 'threshold_ps60al_black' : isGraphite ? 'threshold_ps60al_graphite' : isGold ? 'threshold_ps60al_gold' : 'threshold_ps60al_chrome';
+            resolvedName = `Slenkstis PS-60AL${isBlack ? '-RB' : isGraphite ? '-GM' : isGold ? '-BP' : ''} (${effColorObj.name}, ${item.lengthMm || ''} mm)`;
           } else if (item.key === 'threshConn180') {
             unitPricePln = isBlack ? (hwPlnMap.thresh_conn_sf19_black ?? 26) : (hwPlnMap.thresh_conn_sf19_chrome ?? 24) * (effHardwareColor === 'chrome' ? 1 : colorMult);
             photoKey = isBlack ? 'thresh_conn_sf19_black' : 'thresh_conn_sf19_chrome';
@@ -3448,11 +3493,11 @@
           } else if (item.key === 'nicheLBracket') {
             const sideChar = flipped ? 'R' : 'L';
             const sideLow = sideChar.toLowerCase();
-            const colKey = isBlack ? 'black' : isGold ? 'gold' : effHardwareColor === 'steel' ? 'steel' : 'chrome';
-            const colSuffix = isBlack ? '-RB' : isGold ? '-BP' : '';
+            const colKey = isBlack ? 'black' : isGraphite ? 'graphite' : isGold ? 'gold' : effHardwareColor === 'steel' ? 'steel' : 'chrome';
+            const colSuffix = isBlack ? '-RB' : isGraphite ? '-GM' : isGold ? '-BP' : '';
             const priceKey = `stab_sfm010_${sideLow}_${colKey}`;
             photoKey = `stab_sfm010_${sideChar}_${colKey === 'steel' ? 'chrome' : colKey}`;
-            const hasExact = hwPlnMap[priceKey] != null && (effHardwareColor === 'chrome' || effHardwareColor === 'steel' || isBlack || isGold);
+            const hasExact = hwPlnMap[priceKey] != null && (effHardwareColor === 'chrome' || effHardwareColor === 'steel' || isBlack || isGraphite || isGold);
             unitPricePln = hasExact ? hwPlnMap[priceKey] : (hwPlnMap[`stab_sfm010_${sideLow}_chrome`] ?? 330) * colorMult;
             resolvedName = `Kampinis laikiklis SFM-010-${sideChar}${colSuffix} (${effColorObj.name})`;
           } else if (item.key === 'supportBar' || item.key === 'supportBarSelected') {
@@ -3471,9 +3516,13 @@
             photoKey = isBlack ? 'stab_sr112_black' : 'stab_sr112_chrome';
             resolvedName = `T-formos kartelė SR-112${isBlack ? '-RB' : ''} (${effColorObj.name})`;
           } else if (item.key === 'sidePanelRailConnector') {
-            unitPricePln = isBlack ? (hwPlnMap.connector_ofws4q_black ?? 50) : (hwPlnMap.connector_ofws4q_chrome ?? 40) * (effHardwareColor === 'chrome' ? 1 : colorMult);
-            photoKey = isBlack ? 'connector_ofws4q_black' : 'connector_ofws4q_chrome';
-            resolvedName = `Jungtis OF-WS-4Q (${effColorObj.name})`;
+            unitPricePln = isBlack
+              ? (hwPlnMap.connector_ofws4q_black ?? 50)
+              : isGraphite
+                ? (hwPlnMap.connector_ofws4q_graphite ?? 55)
+                : (hwPlnMap.connector_ofws4q_chrome ?? 40) * (effHardwareColor === 'chrome' ? 1 : colorMult);
+            photoKey = isBlack ? 'connector_ofws4q_black' : isGraphite ? 'connector_ofws4q_graphite' : 'connector_ofws4q_chrome';
+            resolvedName = `Jungtis OF-WS-4Q${isBlack ? '-RB' : isGraphite ? '-GM' : ''} (${effColorObj.name})`;
           } else if (item.key === 'uProfileBundle') {
             const maxCut = Math.max(...(item.cuts || [0]));
             const is6mm = String(effGlassThickness) === '6';
@@ -3486,6 +3535,10 @@
                 : is6mm
                   ? (hwPlnMap.profile_sfl101a_rb_6mm_2200 ?? 96)
                   : (barLen === 3000 ? (hwPlnMap.profile_sfl101a_rb_3000 ?? 126) : (hwPlnMap.profile_sfl101a_rb_2200 ?? 90));
+            } else if (isGraphite) {
+              unitPricePln = is10mm
+                ? (hwPlnMap.profile_sfl101a_gm_10mm_3000 ?? 140)
+                : (hwPlnMap.profile_sfl101a_gm_2200 ?? 100);
             } else {
               const basePln = is10mm
                 ? (hwPlnMap.profile_sfl101a_10mm_3000 ?? 126)
@@ -3497,7 +3550,7 @@
             const unitPriceEur = plnToEur(unitPricePln);
             return {
               ...item,
-              photoKey: isBlack ? `profile_sfl101a_rb_${barLen}` : `profile_sfl101a_${barLen}`,
+              photoKey: isBlack ? `profile_sfl101a_rb_${barLen}` : isGraphite ? (is10mm ? 'profile_sfl101a_gm_10mm_3000' : 'profile_sfl101a_gm_2200') : `profile_sfl101a_${barLen}`,
               qty: bars,
               name: `U profilis SFL-101A/${effGlassThickness}mm (${effColorObj.name}, ${(barLen / 1000).toFixed(1)} m — ${item.desc})`,
               unitPricePln,
@@ -3526,6 +3579,10 @@
               unitPricePln = is6mm ? (hwPlnMap.seal_ips10m_6mm ?? 150) : (hwPlnMap.seal_ips10m ?? 150);
               photoKey = is6mm ? 'seal_ips10m_6mm' : 'seal_ips10m';
               resolvedName = `Magnetinė tarpinė IPS-10M/${effGlassThickness}mm (Juoda, reikalinga ${neededMm} mm)`;
+            } else if (isGraphite) {
+              unitPricePln = hwPlnMap.seal_gps10m ?? 160;
+              photoKey = 'seal_gps10m';
+              resolvedName = `Magnetinė tarpinė GPS-10M-GM (Grafitas, reikalinga ${neededMm} mm)`;
             } else {
               let sealObj = MAGNET_SEALS_LIST.find((s) => s.id === magnetSealId) || MAGNET_SEALS_LIST[1];
               if (sealObj.lengthMm && sealObj.lengthMm < neededMm) {
@@ -3551,6 +3608,10 @@
               unitPricePln = isIps2 ? (hwPlnMap.seal_ips2 ?? 46) : (hwPlnMap.seal_ips13c ?? 46);
               photoKey = isIps2 ? 'seal_ips2' : 'seal_ips13c';
               resolvedName = `Tarpinė ${isIps2 ? 'IPS-2' : (sealObj.blackCode || 'IPS-13C (22 mm ūsas)')} (Juoda, ${item.lengthMm || ''} mm)`;
+            } else if (isGraphite) {
+              unitPricePln = hwPlnMap.seal_gps13c ?? 48;
+              photoKey = 'seal_gps13c';
+              resolvedName = `Tarpinė GPS-13C-GM (Grafitas, ${item.lengthMm || ''} mm)`;
             } else {
               unitPricePln = hwPlnMap[sealObj.priceKey] ?? 85;
               photoKey = `seal_${sealObj.id}`;
@@ -3569,6 +3630,13 @@
                   : (is6mm ? (hwPlnMap.seal_ips11_6mm ?? 46) : (hwPlnMap.seal_ips11 ?? 46));
               photoKey = isIps6 ? 'seal_ips6' : isIps18 ? (is6mm ? 'seal_ips18_6mm' : 'seal_ips18') : (is6mm ? 'seal_ips11_6mm' : 'seal_ips11');
               resolvedName = `Tarpinė ${wallObj?.blackCode || 'IPS-11'}${is6mm && !isIps6 ? '/6mm' : ''} (Juoda, ${item.lengthMm || ''} mm)`;
+            } else if (isGraphite) {
+              const wallObj = WALL_SEALS_LIST.find((w) => w.id === wallSealId);
+              const isGps6 = wallObj?.id === 'ps6';
+              const isGps18 = wallObj?.id === 'ps18';
+              unitPricePln = isGps6 ? (hwPlnMap.seal_gps6 ?? 48) : isGps18 ? (hwPlnMap.seal_gps18 ?? 48) : (hwPlnMap.seal_gps11 ?? 48);
+              photoKey = isGps6 ? 'seal_gps6' : isGps18 ? 'seal_gps18' : 'seal_gps11';
+              resolvedName = `Tarpinė ${isGps6 ? 'GPS-6-GM' : isGps18 ? 'GPS-18-GM' : 'GPS-11-GM'} (Grafitas, ${item.lengthMm || ''} mm)`;
             } else {
               const sealObj = WALL_SEALS_LIST.find((s) => s.id === wallSealId) || WALL_SEALS_LIST[0];
               unitPricePln = hwPlnMap[sealObj.priceKey] ?? 70;
@@ -3579,13 +3647,13 @@
             const is6mm = String(effGlassThickness) === '6';
             const bSel = item.key === 'doorBottomSealSelected' ? bottomSealId : 'ps16';
             if (bSel === 'ps18_bot') {
-              unitPricePln = isBlack ? (is6mm ? (hwPlnMap.seal_ips18_6mm ?? 46) : (hwPlnMap.seal_ips18 ?? 46)) : (hwPlnMap.seal_ps18 ?? 65);
-              photoKey = isBlack ? (is6mm ? 'seal_ips18_6mm' : 'seal_ips18') : 'seal_ps18';
-              resolvedName = `Apatinė durų tarpinė ${isBlack ? `IPS-18${is6mm ? '/6mm' : ''} (16 mm ūsas)` : 'PS-18 (16 mm ūsas)'} (${item.lengthMm || ''} mm)`;
+              unitPricePln = isBlack ? (is6mm ? (hwPlnMap.seal_ips18_6mm ?? 46) : (hwPlnMap.seal_ips18 ?? 46)) : isGraphite ? (hwPlnMap.seal_gps18 ?? 48) : (hwPlnMap.seal_ps18 ?? 65);
+              photoKey = isBlack ? (is6mm ? 'seal_ips18_6mm' : 'seal_ips18') : isGraphite ? 'seal_gps18' : 'seal_ps18';
+              resolvedName = `Apatinė durų tarpinė ${isBlack ? `IPS-18${is6mm ? '/6mm' : ''} (16 mm ūsas)` : isGraphite ? 'GPS-18-GM (Grafitas)' : 'PS-18 (16 mm ūsas)'} (${item.lengthMm || ''} mm)`;
             } else {
-              unitPricePln = isBlack ? (is6mm ? (hwPlnMap.seal_ips16_6mm ?? 46) : (hwPlnMap.seal_ips16 ?? 34)) : (hwPlnMap.seal_ps16 ?? 60);
-              photoKey = isBlack ? (is6mm ? 'seal_ips16_6mm' : 'seal_ips16') : 'seal_ps16';
-              resolvedName = `Apatinė durų tarpinė ${isBlack ? `IPS-16${is6mm ? '/6mm' : ''}` : 'PS-16'} (${item.lengthMm || ''} mm)`;
+              unitPricePln = isBlack ? (is6mm ? (hwPlnMap.seal_ips16_6mm ?? 46) : (hwPlnMap.seal_ips16 ?? 34)) : isGraphite ? (hwPlnMap.seal_gps16 ?? 38) : (hwPlnMap.seal_ps16 ?? 60);
+              photoKey = isBlack ? (is6mm ? 'seal_ips16_6mm' : 'seal_ips16') : isGraphite ? 'seal_gps16' : 'seal_ps16';
+              resolvedName = `Apatinė durų tarpinė ${isBlack ? `IPS-16${is6mm ? '/6mm' : ''}` : isGraphite ? 'GPS-16-GM (Grafitas)' : 'PS-16'} (${item.lengthMm || ''} mm)`;
             }
           } else if (item.key === 'slidingSystemCornerBlack' || item.key === 'slidingSystemCornerChrome' || item.key === 'slidingSystemSingle') {
             const meta = SLIDING_SYSTEM_META[effHardwareColor] || SLIDING_SYSTEM_META.chrome;
@@ -4561,6 +4629,24 @@
         { key: 'connector_ofws4_chrome', label: 'Jungtis į sieną OF-WS-4 Chromas' },
         { key: 'connector_ofws4q_chrome', label: 'Jungtis OF-WS-4Q Chromas' },
         { key: 'connector_ofws4q_black', label: 'Jungtis OF-WS-4Q-RB Juoda' },
+        { key: 'hinge_shlu_l_graphite', photoKey: 'hinge_shlu_graphite_L', label: 'Vyris SHL-U-L-GM Grafitas (kairė)' },
+        { key: 'hinge_shlu_r_graphite', photoKey: 'hinge_shlu_graphite_R', label: 'Vyris SHL-U-R-GM Grafitas (dešinė)' },
+        { key: 'hinge_sh180u_l_graphite', photoKey: 'hinge_sh180u_graphite_L', label: 'Vyris SH-180-U-L-GM Grafitas (kairė)' },
+        { key: 'hinge_sh180u_r_graphite', photoKey: 'hinge_sh180u_graphite_R', label: 'Vyris SH-180-U-R-GM Grafitas (dešinė)' },
+        { key: 'knob_sk39_graphite', label: 'Rankenėlė SK-39-GM Grafitas' },
+        { key: 'clamp_gc90b1_graphite', label: 'Kampukas GC-90-B1-CV-GM Grafitas' },
+        { key: 'stab_sfm010_l_graphite', photoKey: 'stab_sfm010_L_graphite', label: 'Kampinis laikiklis SFM-010-L-GM Grafitas (kairė)' },
+        { key: 'stab_sfm010_r_graphite', photoKey: 'stab_sfm010_R_graphite', label: 'Kampinis laikiklis SFM-010-R-GM Grafitas (dešinė)' },
+        { key: 'threshold_ps60al_graphite', label: 'Slenkstis PS-60AL-GM Grafitas' },
+        { key: 'connector_ofws4q_graphite', label: 'Jungtis OF-WS-4Q-GM Grafitas' },
+        { key: 'profile_sfl101a_gm_2200', label: 'U profilis SFL-101A/8-GM Grafitas 2,2 m' },
+        { key: 'profile_sfl101a_gm_10mm_3000', label: 'U profilis SFL-101A/10-GM Grafitas 3,0 m' },
+        { key: 'seal_gps10m', label: 'Grafitinis magnetas GPS-10M-GM 8mm' },
+        { key: 'seal_gps6', label: 'Grafitinė tarpinė GPS-6-GM 8mm' },
+        { key: 'seal_gps11', label: 'Grafitinė tarpinė GPS-11-GM 8mm' },
+        { key: 'seal_gps13c', label: 'Grafitinė tarpinė GPS-13C-GM 8mm' },
+        { key: 'seal_gps16', label: 'Grafitinė apatinė tarpinė GPS-16-GM 8mm' },
+        { key: 'seal_gps18', label: 'Grafitinė tarpinė GPS-18-GM 8mm' },
       ];
 
       if (!isCloudUnlocked) {
