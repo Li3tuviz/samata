@@ -2,8 +2,8 @@ name: Kasdienis kainu atnaujinimas (Agamet PLN)
 
 on:
   schedule:
-    # Paleidžiama kasdien 01:00 UTC (03:00 Lietuvos laiku)
-    - cron: '0 1 * * *'
+    # Paleidžiama kasdien 07:00 UTC (09:00 Lietuvos laiku žiemą / 10:00 vasarą)
+    - cron: '0 7 * * *'
   workflow_dispatch:
     # Leidžia paleisti rankiniu būdu bet kada per GitHub -> Actions
 
