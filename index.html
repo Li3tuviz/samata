@@ -173,8 +173,8 @@
         stab_sfm010_l_graphite: 420,
         stab_sfm010_r_graphite: 420,
         threshold_ps60al_graphite: 44,
-        thresh_conn_sf19_graphite: 28,
-        thresh_conn_sf20_graphite: 28,
+        thresh_conn_sf19_graphite: 35,
+        thresh_conn_sf20_graphite: 35,
         connector_ofws4q_graphite: 66,
         profile_sfl101a_gm_2200: 170,
         profile_sfl101a_gm_10mm_3000: 170,
@@ -3495,7 +3495,7 @@
             unitPricePln = isBlack
               ? (hwPlnMap.thresh_conn_sf19_black ?? 26)
               : isGraphite
-                ? (hwPlnMap.thresh_conn_sf19_graphite ?? 28)
+                ? (hwPlnMap.thresh_conn_sf19_graphite ?? 35)
                 : (hwPlnMap.thresh_conn_sf19_chrome ?? 24) * (effHardwareColor === 'chrome' ? 1 : colorMult);
             photoKey = isBlack ? 'thresh_conn_sf19_black' : isGraphite ? 'thresh_conn_sf19_graphite' : 'thresh_conn_sf19_chrome';
             resolvedName = `Slenksčio jungtis 180° SF-19${isBlack ? '-RB' : isGraphite ? '-GM' : ''} (${effColorObj.name})`;
@@ -3503,7 +3503,7 @@
             unitPricePln = isBlack
               ? (hwPlnMap.thresh_conn_sf20_black ?? 26)
               : isGraphite
-                ? (hwPlnMap.thresh_conn_sf20_graphite ?? 28)
+                ? (hwPlnMap.thresh_conn_sf20_graphite ?? 35)
                 : effHardwareColor === 'steel'
                   ? (hwPlnMap.thresh_conn_sf20_steel ?? 26)
                   : (hwPlnMap.thresh_conn_sf20_chrome ?? 24) * (effHardwareColor === 'chrome' ? 1 : colorMult);
