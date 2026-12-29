@@ -565,7 +565,7 @@
           const fixedH = Math.max(200, eff.height - ded.fixedHeightDed);
           const hTop = ded.hingeCenterTop ?? 250;
           const hBot = ded.hingeCenterBottom ?? 250;
-          const bottomDiff = Math.max(0, (ded.doorBottomGap ?? 21) - (ded.fixedHeightDed ?? 3));
+          const bottomDiff = Math.max(0, ded.doorBottomGap ?? 21);
           const doorHBot = Math.max(150, hBot - bottomDiff);
           const hHandle = ded.handleHeightBottom ?? 1000;
           const hingeHoleSpec = isSeriesS
@@ -668,7 +668,7 @@
           const doorH = Math.max(200, eff.height - ded.doorBottomGap);
           const hTop = ded.hingeCenterTop ?? 250;
           const hBot = ded.hingeCenterBottom ?? 250;
-          const bottomDiff = Math.max(0, (ded.doorBottomGap ?? 21) - (ded.fixedHeightDed ?? 3));
+          const bottomDiff = Math.max(0, ded.doorBottomGap ?? 21);
           const doorHBot = Math.max(150, hBot - bottomDiff);
           const hHandle = ded.handleHeightBottom ?? 1000;
           const hSpec = isSeriesS
@@ -788,7 +788,7 @@
           const doorH = Math.max(200, eff.height - ded.doorBottomGap);
           const hTop = ded.hingeCenterTop ?? 250;
           const hBot = ded.hingeCenterBottom ?? 250;
-          const bottomDiff = Math.max(0, (ded.doorBottomGap ?? 21) - (ded.fixedHeightDed ?? 3));
+          const bottomDiff = Math.max(0, ded.doorBottomGap ?? 21);
           const doorHBot = Math.max(150, hBot - bottomDiff);
           const hHandle = ded.handleHeightBottom ?? 1000;
           const hSpec = isSeriesS
@@ -926,7 +926,7 @@
           const doorH = Math.max(200, dims.height - ded.doorBottomGap);
           const hTop = ded.hingeCenterTop ?? 250;
           const hBot = ded.hingeCenterBottom ?? 250;
-          const bottomDiff = Math.max(0, (ded.doorBottomGap ?? 21) - (ded.fixedHeightDed ?? 3));
+          const bottomDiff = Math.max(0, ded.doorBottomGap ?? 21);
           const doorHBot = Math.max(150, hBot - bottomDiff);
           const hHandle = ded.handleHeightBottom ?? 1000;
           const hSpec = isSeriesS
@@ -1016,7 +1016,7 @@
           const doorH = Math.max(200, eff.height - ded.doorBottomGap);
           const hTop = ded.hingeCenterTop ?? 250;
           const hBot = ded.hingeCenterBottom ?? 250;
-          const bottomDiff = Math.max(0, (ded.doorBottomGap ?? 21) - (ded.fixedHeightDed ?? 3));
+          const bottomDiff = Math.max(0, ded.doorBottomGap ?? 21);
           const doorHBot = Math.max(150, hBot - bottomDiff);
           const hHandle = ded.handleHeightBottom ?? 1000;
           return [
