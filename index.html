@@ -173,6 +173,8 @@
         stab_sfm010_l_graphite: 420,
         stab_sfm010_r_graphite: 420,
         threshold_ps60al_graphite: 44,
+        thresh_conn_sf19_graphite: 28,
+        thresh_conn_sf20_graphite: 28,
         connector_ofws4q_graphite: 66,
         profile_sfl101a_gm_2200: 170,
         profile_sfl101a_gm_10mm_3000: 170,
@@ -332,6 +334,8 @@
         stab_sfm010_l_graphite: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/stabilizator-katowy--sfm010l-gm,11032.html',
         stab_sfm010_r_graphite: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/stabilizator-katowy--sfm010r-gm,11016.html',
         threshold_ps60al_graphite: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/prog-do-kabiny-prysznicowej--ps60al-gm,11160.html',
+        thresh_conn_sf19_graphite: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/laczniki-progowe-180--kpl-sf19-gm,11545.html',
+        thresh_conn_sf20_graphite: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/laczniki-progowe-90--kpl-sf20-gm,11552.html',
         connector_ofws4q_graphite: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/mocowanie-tafli-stalej-fws4q-gm,9933.html',
         profile_sfl101a_gm_2200: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/profil-do-szkla-z-aluminium-sfl101a8-gm,9976.html',
         profile_sfl101a_gm_10mm_3000: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/profil-do-szkla-z-aluminium-sfl101a10-gm,10650.html',
@@ -3488,17 +3492,23 @@
             photoKey = isBlack ? 'threshold_ps60al_black' : isGraphite ? 'threshold_ps60al_graphite' : isGold ? 'threshold_ps60al_gold' : 'threshold_ps60al_chrome';
             resolvedName = `Slenkstis PS-60AL${isBlack ? '-RB' : isGraphite ? '-GM' : isGold ? '-BP' : ''} (${effColorObj.name}, ${item.lengthMm || ''} mm)`;
           } else if (item.key === 'threshConn180') {
-            unitPricePln = isBlack ? (hwPlnMap.thresh_conn_sf19_black ?? 26) : (hwPlnMap.thresh_conn_sf19_chrome ?? 24) * (effHardwareColor === 'chrome' ? 1 : colorMult);
-            photoKey = isBlack ? 'thresh_conn_sf19_black' : 'thresh_conn_sf19_chrome';
-            resolvedName = `Slenksčio jungtis 180° SF-19${isBlack ? '-RB' : ''} (${effColorObj.name})`;
+            unitPricePln = isBlack
+              ? (hwPlnMap.thresh_conn_sf19_black ?? 26)
+              : isGraphite
+                ? (hwPlnMap.thresh_conn_sf19_graphite ?? 28)
+                : (hwPlnMap.thresh_conn_sf19_chrome ?? 24) * (effHardwareColor === 'chrome' ? 1 : colorMult);
+            photoKey = isBlack ? 'thresh_conn_sf19_black' : isGraphite ? 'thresh_conn_sf19_graphite' : 'thresh_conn_sf19_chrome';
+            resolvedName = `Slenksčio jungtis 180° SF-19${isBlack ? '-RB' : isGraphite ? '-GM' : ''} (${effColorObj.name})`;
           } else if (item.key === 'threshConn90') {
             unitPricePln = isBlack
               ? (hwPlnMap.thresh_conn_sf20_black ?? 26)
-              : effHardwareColor === 'steel'
-                ? (hwPlnMap.thresh_conn_sf20_steel ?? 26)
-                : (hwPlnMap.thresh_conn_sf20_chrome ?? 24) * (effHardwareColor === 'chrome' ? 1 : colorMult);
-            photoKey = isBlack ? 'thresh_conn_sf20_black' : 'thresh_conn_sf20_chrome';
-            resolvedName = `Slenksčio kampukas 90° SF-20${isBlack ? '-RB' : ''} (${effColorObj.name})`;
+              : isGraphite
+                ? (hwPlnMap.thresh_conn_sf20_graphite ?? 28)
+                : effHardwareColor === 'steel'
+                  ? (hwPlnMap.thresh_conn_sf20_steel ?? 26)
+                  : (hwPlnMap.thresh_conn_sf20_chrome ?? 24) * (effHardwareColor === 'chrome' ? 1 : colorMult);
+            photoKey = isBlack ? 'thresh_conn_sf20_black' : isGraphite ? 'thresh_conn_sf20_graphite' : 'thresh_conn_sf20_chrome';
+            resolvedName = `Slenksčio kampukas 90° SF-20${isBlack ? '-RB' : isGraphite ? '-GM' : ''} (${effColorObj.name})`;
           } else if (item.key === 'nicheLBracket') {
             const sideChar = flipped ? 'R' : 'L';
             const sideLow = sideChar.toLowerCase();
@@ -4647,6 +4657,8 @@
         { key: 'stab_sfm010_l_graphite', photoKey: 'stab_sfm010_L_graphite', label: 'Kampinis laikiklis SFM-010-L-GM Grafitas (kairė)' },
         { key: 'stab_sfm010_r_graphite', photoKey: 'stab_sfm010_R_graphite', label: 'Kampinis laikiklis SFM-010-R-GM Grafitas (dešinė)' },
         { key: 'threshold_ps60al_graphite', label: 'Slenkstis PS-60AL-GM Grafitas (1 m)' },
+        { key: 'thresh_conn_sf19_graphite', label: 'Slenksčio jungtis 180° SF-19-GM Grafitas' },
+        { key: 'thresh_conn_sf20_graphite', label: 'Slenksčio kampukas 90° SF-20-GM Grafitas' },
         { key: 'connector_ofws4q_graphite', label: 'Jungtis OF-WS-4Q-GM Grafitas' },
         { key: 'profile_sfl101a_gm_2200', label: 'U profilis SFL-101A/8-GM Grafitas 3,0 m' },
         { key: 'profile_sfl101a_gm_10mm_3000', label: 'U profilis SFL-101A/10-GM Grafitas 3,0 m' },
