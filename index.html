@@ -483,7 +483,7 @@
         hasWallSealOption: false,
         isSliding: true,
         defaultDims: { widthA: 900, widthB: 900, height: 2000 },
-        defaultHoles: 6,
+        defaultHoles: 10,
         dimFields: [
           { key: 'widthA', label: 'Kairės pusės bendras plotis A (mm)' },
           { key: 'widthB', label: 'Dešinės pusės bendras plotis B (mm)' },
@@ -499,9 +499,9 @@
           const doorH = Math.max(200, eff.height - ded.slidingHeightDed);
           const kLabel = 'SF-04S';
           return [
-            { name: 'Stabilus stiklas A', width: fixed1W, height: fixedH, holes: 0, holeDetails: [], machining: 'Be skylių — U profilis prie sienos ir grindų' },
+            { name: 'Stabilus stiklas A', width: fixed1W, height: fixedH, holes: 2, holeDetails: ['2× Ø18 mm skylės bėgelio karčiai'], machining: '2× Ø18 mm skylės bėgelio karčiai | U profilis prie sienos ir grindų' },
             { name: 'Stumdomos durys A', width: door1W, height: doorH, holes: 3, holeDetails: ['2× Ø18 mm ratukams', `1× Ø50 mm rankenėlei ${kLabel} (1000 mm)`], machining: `2× Ø18 mm ratukams + 1× Ø50 mm rankenėlei ${kLabel} (1000 mm)` },
-            { name: 'Stabilus stiklas B', width: fixed2W, height: fixedH, holes: 0, holeDetails: [], machining: 'Be skylių — U profilis prie sienos ir grindų' },
+            { name: 'Stabilus stiklas B', width: fixed2W, height: fixedH, holes: 2, holeDetails: ['2× Ø18 mm skylės bėgelio karčiai'], machining: '2× Ø18 mm skylės bėgelio karčiai | U profilis prie sienos ir grindų' },
             { name: 'Stumdomos durys B', width: door2W, height: doorH, holes: 3, holeDetails: ['2× Ø18 mm ratukams', `1× Ø50 mm rankenėlei ${kLabel} (1000 mm)`], machining: `2× Ø18 mm ratukams + 1× Ø50 mm rankenėlei ${kLabel} (1000 mm)` },
           ];
         },
@@ -1663,20 +1663,22 @@
         });
       }
 
-      // 2. Rankenėlė (1x Ø10)
+      // 2. Rankenėlė (SK-39: 1× Ø10, 50 mm; SF-04S: 1× Ø50, 60 mm)
       const knobMatch = allText.match(/1×\s*Ø(\d+)\s*mm\s*rankenėlei[^(|]*\((\d+)\s*mm\)/i);
       if (knobMatch) {
         const dia = knobMatch[1];
         const hMm = knobMatch[2];
+        const isSf04s = /SF-04S/i.test(knobMatch[0]) || dia === '50';
+        const edgeMm = isSf04s ? '60' : '50';
         const side = flipped ? 'left' : 'right';
         groups.push({
           type: 'knob',
           side,
           dia: `Ø${dia}`,
           count: 1,
-          edgeMm: '50',
+          edgeMm,
           botMm: hMm,
-          label: `Rankenėlė: 1× Ø${dia} mm (50 mm nuo krašto, ${hMm} mm nuo apačios)`,
+          label: `Rankenėlė: 1× Ø${dia} mm (${edgeMm} mm nuo krašto, ${hMm} mm nuo apačios)`,
         });
       }
 
