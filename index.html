@@ -214,7 +214,7 @@
         wallGapProfile: 2,
         hingeGap: 4,
         magnetGap: 8,
-        doorBottomGap: 14,
+        doorBottomGap: 21,
         fixedHeightDed: 3,
         slidingOverlap: 35,
         slidingHeightDed: 18,
@@ -565,7 +565,7 @@
           const fixedH = Math.max(200, eff.height - ded.fixedHeightDed);
           const hTop = ded.hingeCenterTop ?? 250;
           const hBot = ded.hingeCenterBottom ?? 250;
-          const bottomDiff = Math.max(0, (ded.doorBottomGap ?? 14) - (ded.fixedHeightDed ?? 3));
+          const bottomDiff = Math.max(0, (ded.doorBottomGap ?? 21) - (ded.fixedHeightDed ?? 3));
           const doorHBot = Math.max(150, hBot - bottomDiff);
           const hHandle = ded.handleHeightBottom ?? 1000;
           const hingeHoleSpec = isSeriesS
@@ -594,7 +594,7 @@
         },
         getHardware: (hardwareColor, dims, opts = {}, glasses = [], flipped = false) => {
           const useProfile = opts.fixedMountType === 'profile';
-          const doorG = glasses[0] || { width: 879, height: 1986 };
+          const doorG = glasses[0] || { width: 879, height: 1979 };
           const fixedG = glasses[1] || { width: 896, height: 1997 };
           const fixedClamps = useProfile ? 0 : getClampsCountByWidth(fixedG.width);
           const items = [{ key: 'hingeWallGlass', name: 'Vyris siena–stiklas 90°', qty: 2 }];
@@ -668,7 +668,7 @@
           const doorH = Math.max(200, eff.height - ded.doorBottomGap);
           const hTop = ded.hingeCenterTop ?? 250;
           const hBot = ded.hingeCenterBottom ?? 250;
-          const bottomDiff = Math.max(0, (ded.doorBottomGap ?? 14) - (ded.fixedHeightDed ?? 3));
+          const bottomDiff = Math.max(0, (ded.doorBottomGap ?? 21) - (ded.fixedHeightDed ?? 3));
           const doorHBot = Math.max(150, hBot - bottomDiff);
           const hHandle = ded.handleHeightBottom ?? 1000;
           const hSpec = isSeriesS
@@ -712,7 +712,7 @@
           const infillUseProfile = opts.infillMountType === 'profile';
           const useProfile = opts.fixedMountType === 'profile';
           const infG = glasses[0] || { width: 296, height: 1997 };
-          const doorG = glasses[1] || { width: 779, height: 1986 };
+          const doorG = glasses[1] || { width: 779, height: 1979 };
           const fixedG = glasses[2] || { width: 896, height: 1997 };
           const totalClamps =
             (infillUseProfile ? 0 : getClampsCountByWidth(infG.width)) +
@@ -788,7 +788,7 @@
           const doorH = Math.max(200, eff.height - ded.doorBottomGap);
           const hTop = ded.hingeCenterTop ?? 250;
           const hBot = ded.hingeCenterBottom ?? 250;
-          const bottomDiff = Math.max(0, (ded.doorBottomGap ?? 14) - (ded.fixedHeightDed ?? 3));
+          const bottomDiff = Math.max(0, (ded.doorBottomGap ?? 21) - (ded.fixedHeightDed ?? 3));
           const doorHBot = Math.max(150, hBot - bottomDiff);
           const hHandle = ded.handleHeightBottom ?? 1000;
           const hSpec = isSeriesS
@@ -803,8 +803,8 @@
         },
         getHardware: (hardwareColor, dims, opts = {}, glasses = [], flipped = false) => {
           const infAG = glasses[0] || { width: 276, height: 1997 };
-          const doorAG = glasses[1] || { width: 607, height: 1986 };
-          const doorBG = glasses[2] || { width: 607, height: 1986 };
+          const doorAG = glasses[1] || { width: 607, height: 1979 };
+          const doorBG = glasses[2] || { width: 607, height: 1979 };
           const infBG = glasses[3] || { width: 276, height: 1997 };
           const items = [
             { key: 'hingeGlassGlassL', name: 'Vyris stiklas–stiklas 180° (Kairės durys L)', qty: 2 },
@@ -926,7 +926,7 @@
           const doorH = Math.max(200, dims.height - ded.doorBottomGap);
           const hTop = ded.hingeCenterTop ?? 250;
           const hBot = ded.hingeCenterBottom ?? 250;
-          const bottomDiff = Math.max(0, (ded.doorBottomGap ?? 14) - (ded.fixedHeightDed ?? 3));
+          const bottomDiff = Math.max(0, (ded.doorBottomGap ?? 21) - (ded.fixedHeightDed ?? 3));
           const doorHBot = Math.max(150, hBot - bottomDiff);
           const hHandle = ded.handleHeightBottom ?? 1000;
           const hSpec = isSeriesS
@@ -953,7 +953,7 @@
         },
         getHardware: (hardwareColor, dims, opts = {}, glasses = []) => {
           const infG = glasses[0] || { width: 346, height: 1997 };
-          const doorG = glasses[1] || { width: 831, height: 1986 };
+          const doorG = glasses[1] || { width: 831, height: 1979 };
           const stabKey = opts.stabilizerStyle === 'sfm010' ? 'nicheLBracket' : 'supportBarSelected';
           const items = [
             { key: 'hingeGlassGlass', name: 'Vyris stiklas–stiklas 180°', qty: 2 },
@@ -1016,7 +1016,7 @@
           const doorH = Math.max(200, eff.height - ded.doorBottomGap);
           const hTop = ded.hingeCenterTop ?? 250;
           const hBot = ded.hingeCenterBottom ?? 250;
-          const bottomDiff = Math.max(0, (ded.doorBottomGap ?? 14) - (ded.fixedHeightDed ?? 3));
+          const bottomDiff = Math.max(0, (ded.doorBottomGap ?? 21) - (ded.fixedHeightDed ?? 3));
           const doorHBot = Math.max(150, hBot - bottomDiff);
           const hHandle = ded.handleHeightBottom ?? 1000;
           return [
@@ -1028,7 +1028,7 @@
         getHardware: (hardwareColor, dims, opts = {}, glasses = [], flipped = false) => {
           const oppUseProfile = opts.pentagonOppositeMount === 'profile';
           const hSideG = glasses[0] || { width: 416, height: 1997 };
-          const doorG = glasses[1] || { width: 665, height: 1986 };
+          const doorG = glasses[1] || { width: 665, height: 1979 };
           const oppSideG = glasses[2] || { width: 416, height: 1997 };
           const totalClamps = getClampsCountByWidth(hSideG.width) + (oppUseProfile ? 0 : getClampsCountByWidth(oppSideG.width));
           const items = [
@@ -3168,7 +3168,7 @@
           setGlassGlassSealId('ps2');
           setKnobStyle('sk39');
         }
-        const reqLen = Math.max(200, (model.defaultDims.height || 2000) - (pricing.deductions.doorBottomGap ?? 14));
+        const reqLen = Math.max(200, (model.defaultDims.height || 2000) - (pricing.deductions.doorBottomGap ?? 21));
         setMagnetSealId(reqLen <= 2000 ? 'ps10m_2000' : reqLen <= 2500 ? 'ps10m_2500' : 'ps10m_3000');
       };
 
@@ -3178,7 +3178,7 @@
         setDims((prev) => ({ ...prev, [key]: safeNum }));
         setCustomGlassOverrides({});
         if (key === 'height' && safeNum > 0) {
-          const reqLen = Math.max(200, safeNum - (pricing.deductions.doorBottomGap ?? 14));
+          const reqLen = Math.max(200, safeNum - (pricing.deductions.doorBottomGap ?? 21));
           setMagnetSealId((prevId) => {
             const isChrom = prevId.includes('chrom');
             const curObj = MAGNET_SEALS_LIST.find((m) => m.id === prevId);
@@ -3573,7 +3573,7 @@
               lineTotal: unitPriceEur * bars,
             };
           } else if (item.key === 'magnetSealSelected') {
-            const neededMm = item.lengthMm || 1986;
+            const neededMm = item.lengthMm || 1979;
             const is6mm = String(effGlassThickness) === '6';
             if (isBlack) {
               unitPricePln = is6mm ? (hwPlnMap.seal_ips10m_6mm ?? 150) : (hwPlnMap.seal_ips10m ?? 150);
