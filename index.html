@@ -1625,7 +1625,7 @@
       );
     };
 
-    const parseGlassHoleGroups = (glass, flipped = false) => {
+    const parseGlassHoleGroups = (glass, flipped = false, hingeSeries = 'U') => {
       const details = Array.isArray(glass.holeDetails) ? glass.holeDetails : [];
       const allText = [...details, glass.machining || ''].join(' | ');
       const nameLow = (glass.name || '').toLowerCase();
@@ -1688,15 +1688,22 @@
         const edgeMatch = allText.match(/kampukams\s*\((\d+)\s*mm nuo krašto\)/i);
         const edgeMm = edgeMatch ? edgeMatch[1] : '25';
         const side = isInfill ? (flipped ? 'right' : 'left') : (flipped ? 'left' : 'right');
+        const hGrp = groups.find((g) => g.type === 'hinges');
+        const defaultCc = hingeSeries === 'S' ? 50 : 32;
+        const topBase = hGrp ? Number(hGrp.topMm) : 250;
+        const botBase = hGrp ? Number(hGrp.botMm) : 250;
+        const ccBase = hGrp ? Number(hGrp.ccMm) : defaultCc;
+        const clampTopMm = String(Math.round(topBase + ccBase / 2));
+        const clampBotMm = String(Math.round(botBase + ccBase / 2));
         groups.push({
           type: 'clamps',
           side,
           dia: `Ø${dia}`,
           count,
           edgeMm,
-          topMm: '250',
-          botMm: '250',
-          label: `Kampukai: ${count}× Ø${dia} mm (${edgeMm} mm nuo krašto, 250 mm nuo viršaus/apačios${count >= 3 ? ' + centras' : ''})`,
+          topMm: clampTopMm,
+          botMm: clampBotMm,
+          label: `Kampukai: ${count}× Ø${dia} mm (${edgeMm} mm nuo krašto, ${clampTopMm} / ${clampBotMm} mm nuo viršaus/apačios — vyrių porų centras${count >= 3 ? ' + centras' : ''})`,
         });
       }
 
@@ -1753,8 +1760,8 @@
       { id: 'installed', label: 'Sumontuota', badge: '✅ Sumontuota', cls: 'bg-slate-100 text-slate-800 border-slate-300' },
     ];
 
-    const GlassTechnicalDrawingCard = ({ glass, index, glassThickness, glassTypeName, flipped = false, measurement = null, model = null }) => {
-      const groups = parseGlassHoleGroups(glass, flipped);
+    const GlassTechnicalDrawingCard = ({ glass, index, glassThickness, glassTypeName, flipped = false, measurement = null, model = null, hingeSeries = 'U' }) => {
+      const groups = parseGlassHoleGroups(glass, flipped, hingeSeries);
       const leftWallProf = measurement ? calcLaserWallProfile(measurement.leftTop, measurement.leftMid, measurement.leftBot) : null;
       const rightWallProf = measurement ? calcLaserWallProfile(measurement.rightTop, measurement.rightMid, measurement.rightBot) : null;
       const floorProf = measurement ? calcLaserFloorProfile(measurement.floorLeft, measurement.floorMid, measurement.floorRight) : null;
@@ -6264,6 +6271,7 @@
                           flipped={flipped}
                           measurement={currentMeasurement}
                           model={selectedModel}
+                          hingeSeries={modelOpts.hingeSeries}
                         />
                       ))}
                     </div>
@@ -6295,6 +6303,7 @@
                                     flipped={Boolean(cab.flipped)}
                                     measurement={cab.measurement || null}
                                     model={{ code: cab.modelCode, name: cab.modelName }}
+                                    hingeSeries={cab.config?.hingeSeries || modelOpts.hingeSeries}
                                   />
                                 ))}
                               </div>
