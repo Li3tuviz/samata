@@ -27,7 +27,8 @@ VARIANT_MATCHERS = {
     "threshold_ps60al_chrome": ["2m", "2 m", "2mb"],
     "threshold_ps60al_steel": ["stal szczotkowana 2m", "2m"],
     "threshold_ps60al_black": ["2m", "2 m"],
-    "threshold_ps60al_gold": ["2mb", "2m"],
+    "threshold_ps60al_gold": ["1mb", "1m", "1 m"],
+    "threshold_ps60al_graphite": ["1mb", "1m", "1 m"],
     "thresh_conn_sf20_chrome": ["chrom"],
     "thresh_conn_sf20_steel": ["stal szczotkowana"],
     "seal_ps10m_2000": ["200 cm"],
@@ -79,9 +80,14 @@ def extract_variant_prices(page_html: str) -> list[tuple[str, float]]:
     section_match = re.search(r"DODAJ DO KOSZYKA(.*?)(?:DOSTĘPNOŚĆ|OPIS PRODUKTU|DANE TECHNICZNE)", clean_text, re.I)
     search_zone = section_match.group(1) if section_match else clean_text
 
-    for m in re.finditer(r"([^\d]{2,70}?)(\d+[.,]\d{2})\s*zł", search_zone, re.I):
+    for m in re.finditer(r"([^\d]{2,70}?)(\d[\d\s,]*[.,]\d{2})\s*zł", search_zone, re.I):
         label = m.group(1).strip(" -:|\t\n\r")
-        price_val = float(m.group(2).replace(",", "."))
+        raw_num = m.group(2).replace(" ", "")
+        if "," in raw_num and "." in raw_num:
+            raw_num = raw_num.replace(",", "")
+        else:
+            raw_num = raw_num.replace(",", ".")
+        price_val = float(raw_num)
         if price_val > 0 and "razem" not in label.lower() and "koszyk baseny" not in label.lower():
             results.append((label, price_val))
 
