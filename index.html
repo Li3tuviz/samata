@@ -3480,17 +3480,20 @@
             photoKey = isBlack ? 'knob_sf04s_black' : 'knob_sf04s_chrome';
             resolvedName = `Rankenėlė SF-04S${isBlack ? '-RB' : ''} (${effColorObj.name})`;
           } else if (item.key === 'thresholdStrip') {
+            const thrLenMm = Number(item.lengthMm) || 0;
+            const isPerMeterColor = isGraphite || isGold;
+            const thrMeters = isPerMeterColor && thrLenMm > 1000 ? 2 : 1;
             unitPricePln = isBlack
               ? (hwPlnMap.threshold_ps60al_black ?? 80)
               : isGraphite
-                ? (hwPlnMap.threshold_ps60al_graphite ?? 90)
+                ? (hwPlnMap.threshold_ps60al_graphite ?? 44) * thrMeters
                 : isGold
-                  ? (hwPlnMap.threshold_ps60al_gold ?? 88)
+                  ? (hwPlnMap.threshold_ps60al_gold ?? 44) * thrMeters
                   : effHardwareColor === 'steel'
                     ? (hwPlnMap.threshold_ps60al_steel ?? 80)
                     : (hwPlnMap.threshold_ps60al_chrome ?? 80) * (effHardwareColor === 'chrome' ? 1 : colorMult);
             photoKey = isBlack ? 'threshold_ps60al_black' : isGraphite ? 'threshold_ps60al_graphite' : isGold ? 'threshold_ps60al_gold' : 'threshold_ps60al_chrome';
-            resolvedName = `Slenkstis PS-60AL${isBlack ? '-RB' : isGraphite ? '-GM' : isGold ? '-BP' : ''} (${effColorObj.name}, ${item.lengthMm || ''} mm)`;
+            resolvedName = `Slenkstis PS-60AL${isBlack ? '-RB' : isGraphite ? '-GM' : isGold ? '-BP' : ''} (${effColorObj.name}${isPerMeterColor ? `, ${thrMeters} m` : ''}, ${item.lengthMm || ''} mm)`;
           } else if (item.key === 'threshConn180') {
             unitPricePln = isBlack
               ? (hwPlnMap.thresh_conn_sf19_black ?? 26)
@@ -5452,10 +5455,13 @@
 
                         {selectedModel.hasStabilizerOption && (() => {
                           const isBlack = hardwareColor === 'black';
+                          const isGraphite = hardwareColor === 'graphite';
                           const isGold = hardwareColor === 'gold';
                           const sideChar = flipped ? 'R' : 'L';
                           const sideLow = sideChar.toLowerCase();
-                          const colKey = isBlack ? 'black' : isGold ? 'gold' : hardwareColor === 'steel' ? 'steel' : 'chrome';
+                          const colKey = isBlack ? 'black' : isGraphite ? 'graphite' : isGold ? 'gold' : hardwareColor === 'steel' ? 'steel' : 'chrome';
+                          const maxSideW = Math.max(Number(dims.widthA) || 0, Number(dims.widthB) || 0);
+                          const sr001sTooWide = stabilizerStyle === 'sr001s' && maxSideW > 1000;
                           const stabPhotoKey = stabilizerStyle === 'sfm010'
                             ? `stab_sfm010_${sideChar}_${colKey === 'steel' ? 'chrome' : colKey}`
                             : `stab_${stabilizerStyle}_${colKey}`;
@@ -5479,11 +5485,18 @@
                                       stabilizerStyle === st.id ? 'border-sky-500 bg-sky-50 text-slate-900' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
                                     }`}
                                   >
-                                    <div className="text-xs font-bold leading-tight">{st.code}</div>
+                                    <div className="text-xs font-bold leading-tight">
+                                      {st.code}{st.id === 'sr001s' ? ' (≤ 1 m)' : ''}
+                                    </div>
                                     <div className="text-[10px] text-slate-500 mt-0.5 line-clamp-1">{st.desc}</div>
                                   </button>
                                 ))}
                               </div>
+                              {sr001sTooWide && (
+                                <div className="text-[11px] font-bold text-amber-900 bg-amber-50 border border-amber-300 rounded-xl px-3 py-2">
+                                  ⚠️ SR-001S dedasi tik kai plotis neviršija 1000 mm (1 m). Dabar plotis yra {maxSideW} mm — pasirinkite <strong>SR-111</strong> arba <strong>SR-112</strong>!
+                                </div>
+                              )}
                               <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 flex items-center gap-3">
                                 <div className="w-20 h-16 bg-white rounded-xl border border-slate-200 p-1.5 flex items-center justify-center shrink-0">
                                   <PartImage
