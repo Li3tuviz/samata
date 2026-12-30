@@ -125,7 +125,7 @@
         stab_t_bar: 258,
 
         seal_ps10m_2000: 115,
-        seal_ps10m_2500: 115,
+        seal_ps10m_2500: 140,
         seal_ps10m_3000: 165,
         seal_ps10m_chrom_2000: 130,
         seal_ps10m_chrom_2500: 150,
@@ -195,7 +195,7 @@
         slidingSystem_gold: 1200,
         connector_ofws4_chrome: 66,
         connector_ofws4q_chrome: 40,
-        connector_ofws4q_black: 50,
+        connector_ofws4q_black: 60,
         profile_sfl101a_6mm_2200: 90,
         profile_sfl101a_2200: 90,
         profile_sfl101a_3000: 90,
@@ -321,6 +321,10 @@
         seal_ips10m: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-magnetyczna-90180-ips10m8mm,5888.html',
         seal_ips40m: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-magnetyczna-180-ips40m-,11124.html',
         seal_ips13c: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-szkloszklo-ips13c8mm,7018.html',
+        seal_ips11: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-szklosciana-ips118mm,5895.html',
+        connector_ofws4q_chrome: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/lacznik-panela-stalego-z-profilemfws4q,4791.html',
+        connector_ofws4q_black: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/mocowanie-tafli-stalej-fws4q-rb,7373.html',
+        profile_cover_6mm_chrome: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/profil-do-szkla-ze-stali-nierdzewnej--sfc1016mm,5617.html',
         seal_ips2: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-szkloszklo--ips28mm,11592.html',
         seal_ips6: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-szklosciana-ips68mm,9375.html',
         seal_ips16: 'https://www.sklep.agamet.pl/pl/okuciadoszkla/uszczelka-szklopodloga-ips168mm,5902.html',
@@ -525,7 +529,7 @@
             { key: isBlack ? 'slidingSystemCornerBlack' : 'slidingSystemCornerChrome', name: `Stumdoma sistema (${(SLIDING_SYSTEM_META[hardwareColor] || SLIDING_SYSTEM_META.chrome).code} — 2 kompl.)`, qty: 2 },
             { key: 'uProfileBundle', cuts: profileCuts, desc: descParts.join(', '), qty: 1 },
             { key: 'coverProfile6mm', cuts: [coverLenA, coverLenB], desc: `uždengimas ${coverLenA}+${coverLenB} mm`, qty: 1 },
-            { key: 'handleKnobSelected', name: 'Rankenėlė', qty: 2 },
+            ...(hardwareColor === 'chrome' ? [{ key: 'handleKnobSelected', name: 'Rankenėlė', qty: 2 }] : []),
             { key: 'magnetSealSelected', name: `Magnetinė tarpinė 90° kampe (2× ilgis = ${doorH} mm)`, qty: 2, lengthMm: doorH },
           ];
           if (opts.glassGlassSealId !== 'none') {
@@ -888,7 +892,7 @@
               desc: `grindų uždengimas ${coverLenDoor} + laikiklis magnetui ${doorG.height} mm`,
               qty: 1,
             },
-            { key: 'handleKnobSelected', name: 'Rankenėlė stumdomoms durims', qty: 1 },
+            ...(hardwareColor === 'chrome' ? [{ key: 'handleKnobSelected', name: 'Rankenėlė stumdomoms durims', qty: 1 }] : []),
             { key: 'magnetSealSelected', name: `Magnetinė tarpinė 180° ant 6 mm profiliuko (ilgis = ${doorG.height} mm)`, qty: 1, lengthMm: doorG.height },
           ];
           if (opts.glassGlassSealId !== 'none') {
@@ -1113,7 +1117,7 @@
               desc: `grindų uždengimas ${coverLenDoor} + laikiklis magnetui ${doorG.height} mm`,
               qty: 1,
             },
-            { key: 'handleKnobSelected', name: 'Rankenėlė stumdomoms durims', qty: 1 },
+            ...(hardwareColor === 'chrome' ? [{ key: 'handleKnobSelected', name: 'Rankenėlė stumdomoms durims', qty: 1 }] : []),
             { key: 'magnetSealSelected', name: `Magnetinė tarpinė 180° ant 6 mm profiliuko (ilgis = ${doorG.height} mm)`, qty: 1, lengthMm: doorG.height },
           ];
           if (opts.glassGlassSealId !== 'none') {
@@ -3481,19 +3485,19 @@
             resolvedName = `Rankenėlė SF-04S${isBlack ? '-RB' : ''} (${effColorObj.name})`;
           } else if (item.key === 'thresholdStrip') {
             const thrLenMm = Number(item.lengthMm) || 0;
-            const isPerMeterColor = isGraphite || isGold;
-            const thrMeters = isPerMeterColor && thrLenMm > 1000 ? 2 : 1;
-            unitPricePln = isBlack
-              ? (hwPlnMap.threshold_ps60al_black ?? 80)
+            const thrMeters = thrLenMm > 1000 ? 2 : 1;
+            const basePerMeter = isBlack
+              ? (hwPlnMap.threshold_ps60al_black ?? 40)
               : isGraphite
-                ? (hwPlnMap.threshold_ps60al_graphite ?? 44) * thrMeters
+                ? (hwPlnMap.threshold_ps60al_graphite ?? 44)
                 : isGold
-                  ? (hwPlnMap.threshold_ps60al_gold ?? 44) * thrMeters
+                  ? (hwPlnMap.threshold_ps60al_gold ?? 44)
                   : effHardwareColor === 'steel'
-                    ? (hwPlnMap.threshold_ps60al_steel ?? 80)
-                    : (hwPlnMap.threshold_ps60al_chrome ?? 80) * (effHardwareColor === 'chrome' ? 1 : colorMult);
+                    ? (hwPlnMap.threshold_ps60al_steel ?? 40)
+                    : (hwPlnMap.threshold_ps60al_chrome ?? 40) * (effHardwareColor === 'chrome' ? 1 : colorMult);
+            unitPricePln = basePerMeter * thrMeters;
             photoKey = isBlack ? 'threshold_ps60al_black' : isGraphite ? 'threshold_ps60al_graphite' : isGold ? 'threshold_ps60al_gold' : 'threshold_ps60al_chrome';
-            resolvedName = `Slenkstis PS-60AL${isBlack ? '-RB' : isGraphite ? '-GM' : isGold ? '-BP' : ''} (${effColorObj.name}${isPerMeterColor ? `, ${thrMeters} m` : ''}, ${item.lengthMm || ''} mm)`;
+            resolvedName = `Slenkstis PS-60AL${isBlack ? '-RB' : isGraphite ? '-GM' : isGold ? '-BP' : ''} (${effColorObj.name}, ${thrMeters} m, ${item.lengthMm || ''} mm)`;
           } else if (item.key === 'threshConn180') {
             unitPricePln = isBlack
               ? (hwPlnMap.thresh_conn_sf19_black ?? 26)
@@ -3581,14 +3585,16 @@
               lineTotal: unitPriceEur * bars,
             };
           } else if (item.key === 'coverProfile6mm') {
-            const { bars } = calcProfileBarsNeeded(item.cuts, 3000);
+            const maxCut = Math.max(...(item.cuts || [0]));
+            const coverBarLen = maxCut > 2200 ? 3000 : 2200;
+            const { bars } = calcProfileBarsNeeded(item.cuts, coverBarLen);
             unitPricePln = isBlack ? (hwPlnMap.profile_cover_6mm_black ?? 110) : (hwPlnMap.profile_cover_6mm_chrome ?? 96) * (effHardwareColor === 'chrome' ? 1 : colorMult);
             const unitPriceEur = plnToEur(unitPricePln);
             return {
               ...item,
               photoKey: isBlack ? 'profile_cover_6mm_black' : 'profile_cover_6mm_chrome',
               qty: bars,
-              name: `Profilis SFC-101/6mm (${effColorObj.name} — ${item.desc})`,
+              name: `Profilis SFC-101/6mm (${effColorObj.name}, ${(coverBarLen / 1000).toFixed(1)} m — ${item.desc})`,
               unitPricePln,
               lineTotalPln: unitPricePln * bars,
               unitPrice: unitPriceEur,
@@ -4575,8 +4581,8 @@
         { key: 'knob_sk39_gold', label: 'Rankenėlė SK-39-BP Auksinė' },
         { key: 'knob_sf04s_chrome', label: 'Rankenėlė SF-04S Chromas (tik stumdomoms)' },
         { key: 'knob_sf04s_black', label: 'Rankenėlė SF-04S-RB Juoda (tik stumdomoms)' },
-        { key: 'threshold_ps60al_chrome', label: 'Slenkstis PS-60AL Chromas 2000mm' },
-        { key: 'threshold_ps60al_black', label: 'Slenkstis PS-60AL-RB Juoda 2000mm' },
+        { key: 'threshold_ps60al_chrome', label: 'Slenkstis PS-60AL Chromas (1 m)' },
+        { key: 'threshold_ps60al_black', label: 'Slenkstis PS-60AL-RB Juoda (1 m)' },
         { key: 'thresh_conn_sf19_chrome', label: 'Slenksčio jungtis 180° SF-19 Chromas' },
         { key: 'thresh_conn_sf19_black', label: 'Slenksčio jungtis 180° SF-19-RB Juoda' },
         { key: 'thresh_conn_sf20_chrome', label: 'Slenksčio kampukas 90° SF-20 Chromas' },
@@ -4634,7 +4640,7 @@
         { key: 'slidingSystem_chrome', label: 'Stumdoma sistema FWS90F (Chromas)' },
         { key: 'slidingSystem_steel', label: 'Stumdoma sistema JSD7200 (Šlifuotas plienas)' },
         { key: 'slidingSystem_gold', label: 'Stumdoma sistema FWS-BP (Auksinė)' },
-        { key: 'threshold_ps60al_gold', label: 'Slenkstis PS-60AL-BP Auksinė 2000mm' },
+        { key: 'threshold_ps60al_gold', label: 'Slenkstis PS-60AL-BP Auksinė (1 m)' },
         { key: 'seal_ps40m', label: 'Magnetas PS-40M 180° 2500mm/8mm' },
         { key: 'seal_ips40m', label: 'Juodas magnetas IPS-40M 180° 2500mm/8mm' },
         { key: 'seal_ps18c', label: 'Tarpinė PS-18C 2500mm/8mm' },
